@@ -1,0 +1,3831 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta name="x-poe-datastore-behavior" content="local_only"><meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://code.jquery.com https://unpkg.com https://d3js.org https://threejs.org https://cdn.plot.ly https://stackpath.bootstrapcdn.com https://maps.googleapis.com https://cdn.tailwindcss.com https://ajax.googleapis.com https://kit.fontawesome.com https://cdn.datatables.net https://maxcdn.bootstrapcdn.com https://code.highcharts.com https://tako-static-assets-production.s3.amazonaws.com https://www.youtube.com https://fonts.googleapis.com https://fonts.gstatic.com https://pfst.cf2.poecdn.net https://puc.poecdn.net https://i.imgur.com https://wikimedia.org https://*.icons8.com https://*.giphy.com https://picsum.photos https://images.unsplash.com; frame-src 'self' https://www.youtube.com https://trytako.com; child-src 'self'; manifest-src 'self'; worker-src 'self'; upgrade-insecure-requests; block-all-mixed-content;">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>实物分类游戏生成器</title>
+    <style>
+        /* 触摸交互优化 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent; /* 移除点击高亮 */
+            -webkit-touch-callout: none; /* 禁用长按菜单 */
+            -webkit-user-select: none; /* 禁用文本选择 */
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* 允许输入框选择文本 */
+        input, textarea {
+            -webkit-user-select: text;
+            -moz-user-select: text;
+            -ms-user-select: text;
+            user-select: text;
+        }
+
+        /* 触摸友好的按钮样式 */
+        button, .category-btn, .mode-card, .tab, .image-item {
+            -webkit-tap-highlight-color: rgba(102, 126, 234, 0.2);
+            touch-action: manipulation; /* 优化触摸响应 */
+        }
+
+        /* 增强按钮触摸反馈 */
+        button:active, .category-btn:active, .mode-card:active, .tab:active {
+            transform: scale(0.98);
+            transition: transform 0.1s ease;
+        }
+
+        /* 移动端滚动优化 */
+        .container, .category-buttons, .image-grid {
+            -webkit-overflow-scrolling: touch; /* iOS 平滑滚动 */
+        }
+
+        /* 防止双击缩放 */
+        .game-playing, .creator-mode {
+            touch-action: pan-x pan-y;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            position: relative;
+        }
+
+        h1, h2, h3 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-success {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-danger {
+            background: #f56565;
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #cbd5e0;
+            color: #2d3748;
+        }
+
+        /* 首页选择界面 */
+        .welcome-screen {
+            position: relative;
+            text-align: center;
+            padding: 60px 20px;
+        }
+
+        .welcome-screen h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            white-space: nowrap;
+        }
+
+        .mode-buttons {
+            display: flex;
+            gap: 20px;
+            justify-content: center;
+            margin-top: 25px;
+            flex-wrap: wrap;
+        }
+
+        .mode-card {
+            background: white;
+            border: 2px solid #667eea;
+            border-radius: 16px;
+            padding: 25px 20px;
+            width: 280px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .mode-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 24px rgba(102, 126, 234, 0.3);
+            border-color: #764ba2;
+        }
+
+        .mode-card h2 {
+            font-size: 28px;
+            margin-bottom: 15px;
+        }
+
+        .mode-card p {
+            color: #666;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        /* 制作模式 */
+        .creator-mode {
+            display: none;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 20px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .tab {
+            padding: 6px 12px;
+            background: linear-gradient(135deg, #f7fafc 0%, #edf2f7 100%);
+            border: 1px solid #e2e8f0;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: 600;
+            color: #4a5568;
+            transition: all 0.3s;
+            margin: 0 3px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            position: relative;
+        }
+
+        .tab:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+
+        .tab.active {
+            color: white;
+            border-color: transparent;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+        }
+
+        /* 图片管理按钮 - 蓝色主题 */
+        .tab[onclick="switchTab('images')"] {
+            background: linear-gradient(135deg, #4299e1 0%, #3182ce 100%);
+            border-color: #3182ce;
+            color: white;
+        }
+
+        .tab[onclick="switchTab('images')"]:hover {
+            background: linear-gradient(135deg, #3182ce 0%, #2c5282 100%);
+        }
+
+        /* 分类管理按钮 - 绿色主题 */
+        .tab[onclick="switchTab('categories')"] {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            border-color: #38a169;
+            color: white;
+        }
+
+        .tab[onclick="switchTab('categories')"]:hover {
+            background: linear-gradient(135deg, #38a169 0%, #2f855a 100%);
+        }
+
+        /* 主题管理按钮 - 紫色主题 */
+        .tab[onclick="switchTab('themes')"] {
+            background: linear-gradient(135deg, #9f7aea 0%, #805ad5 100%);
+            border-color: #805ad5;
+            color: white;
+        }
+
+        .tab[onclick="switchTab('themes')"]:hover {
+            background: linear-gradient(135deg, #805ad5 0%, #6b46c1 100%);
+        }
+
+        /* 激活状态保持原有颜色但增强效果 */
+        .tab.active[onclick="switchTab('images')"] {
+            background: linear-gradient(135deg, #2c5282 0%, #2a4365 100%);
+            box-shadow: 0 4px 12px rgba(44, 82, 130, 0.4);
+        }
+
+        .tab.active[onclick="switchTab('categories')"] {
+            background: linear-gradient(135deg, #2f855a 0%, #276749 100%);
+            box-shadow: 0 4px 12px rgba(47, 133, 90, 0.4);
+        }
+
+        .tab.active[onclick="switchTab('themes')"] {
+            background: linear-gradient(135deg, #6b46c1 0%, #553c9a 100%);
+            box-shadow: 0 4px 12px rgba(107, 70, 193, 0.4);
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* 图片上传区 */
+        .upload-zone {
+            border: 2px dashed #cbd5e0;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-bottom: 20px;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: #667eea;
+            background: #f7fafc;
+        }
+
+        .image-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .image-item {
+            position: relative;
+            border: 2px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .image-item:hover {
+            border-color: #667eea;
+            transform: scale(1.05);
+        }
+
+        .image-item.selected {
+            border-color: #667eea;
+            border-width: 3px;
+        }
+
+        .image-item img {
+            width: 100%;
+            height: 120px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .image-item .delete-btn {
+            position: absolute;
+            top: 3px;
+            right: 3px;
+            background: rgba(245, 101, 101, 0.9);
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            cursor: pointer;
+            font-size: 14px;
+            line-height: 1;
+            padding: 0;
+        }
+
+        .image-item select {
+            width: 100%;
+            padding: 6px;
+            border: none;
+            border-top: 1px solid #e2e8f0;
+            background: white;
+            font-size: 12px;
+        }
+
+        /* 分类管理 */
+        .category-list, .theme-list {
+            display: grid;
+            gap: 3px;
+            margin-top: 15px;
+        }
+
+        .category-item, .theme-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 0;
+            background: transparent;
+            border: none;
+        }
+
+        /* 层级分类样式 */
+        .category-item.main-category {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 6px;
+            margin-bottom: 3px;
+        }
+
+        .category-item.middle-category {
+            margin-left: 15px;
+            padding-left: 8px;
+            border-left: 2px solid #a0aec0;
+            background: #f8f9fa;
+        }
+
+        .category-item.sub-category {
+            margin-left: 30px;
+            padding-left: 10px;
+            border-left: 2px solid #cbd5e0;
+            background: #fafafa;
+        }
+
+        .category-item.main-category input {
+            font-weight: bold;
+            color: #2d3748;
+        }
+
+        .category-item.middle-category input {
+            font-weight: 500;
+            color: #2d3748;
+            font-size: 12px;
+        }
+
+        .category-item.sub-category input {
+            font-size: 11px;
+            color: #4a5568;
+        }
+
+        .category-item input, .theme-item input {
+            flex: 1;
+            padding: 4px 8px;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        /* 分类管理中的小删除按钮 */
+        .category-item .btn-danger, .theme-item .btn-danger {
+            padding: 3px 6px;
+            font-size: 10px;
+            min-width: auto;
+        }
+
+        .category-item .btn-success {
+            padding: 3px 6px;
+            font-size: 10px;
+            min-width: auto;
+            background: #48bb78;
+            color: white;
+            border: none;
+            border-radius: 3px;
+            cursor: pointer;
+        }
+
+        /* 拖拽手柄样式 */
+        .drag-handle {
+            cursor: grab;
+            color: #a0aec0;
+            font-size: 12px;
+            padding: 1px 3px;
+            border-radius: 2px;
+            transition: all 0.2s;
+            user-select: none;
+            line-height: 1;
+        }
+
+        .drag-handle:hover {
+            color: #667eea;
+            background: #edf2f7;
+        }
+
+        .drag-handle:active {
+            cursor: grabbing;
+        }
+
+        /* 拖拽时的视觉反馈 */
+        .category-item[draggable="true"]:hover {
+            background: #f7fafc;
+        }
+
+        .category-item.main-category[draggable="true"]:hover {
+            background: #edf2f7;
+        }
+
+        .category-item.middle-category[draggable="true"]:hover {
+            background: #f0f4f8;
+        }
+
+        .category-item.sub-category[draggable="true"]:hover {
+            background: #f1f5f9;
+        }
+
+        .add-category, .add-theme {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 15px;
+        }
+
+        .add-category input, .add-theme input {
+            flex: 1;
+            padding: 6px 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+
+        .add-category select {
+            padding: 6px 10px;
+            border: 1px solid #cbd5e0;
+            border-radius: 4px;
+            font-size: 12px;
+            background: white;
+        }
+
+        /* 主题分类选择 */
+        .category-checkboxes {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 8px;
+            margin-top: 10px;
+            padding: 10px;
+            background: #f7fafc;
+            border-radius: 6px;
+        }
+
+        .category-checkboxes label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* 游戏模式 */
+        .game-mode {
+            display: none;
+        }
+
+        .game-start {
+            text-align: center;
+            padding: 20px 15px;
+        }
+
+        .game-start h1 {
+            font-size: 28px;
+            margin-bottom: 25px;
+        }
+
+        .game-options {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        .option-group {
+            margin-bottom: 20px;
+            text-align: left;
+        }
+
+        .option-group label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #2d3748;
+        }
+
+        .option-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+
+        .game-mode-buttons {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .game-mode-btn {
+            padding: 15px;
+            background: white;
+            border: 2px solid #cbd5e0;
+            border-radius: 8px;
+            cursor: pointer;
+            text-align: center;
+        }
+
+        .game-mode-btn.selected {
+            border-color: #667eea;
+            background: #f7fafc;
+        }
+
+        .game-mode-btn h3 {
+            font-size: 16px;
+            margin-bottom: 6px;
+        }
+
+        .game-mode-btn p {
+            color: #718096;
+            font-size: 12px;
+        }
+
+        /* 游戏进行界面 */
+        .game-playing {
+            display: none;
+        }
+
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            background: #f7fafc;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .game-stats {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+        }
+
+        .stat-label {
+            font-size: 10px;
+            color: #718096;
+            margin-bottom: 3px;
+        }
+
+        .stat-value {
+            font-size: 18px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .image-display {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        .image-display img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        /* 类别搜索框 */
+        .category-search {
+            margin: 10px auto;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .category-search input {
+            width: 100%;
+            padding: 8px 12px;
+            font-size: 14px;
+            border: 1px solid #cbd5e0;
+            border-radius: 25px;
+            outline: none;
+            transition: all 0.3s;
+            box-sizing: border-box;
+        }
+
+        .category-search input:focus {
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .search-hint {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #718096;
+            opacity: 0.8;
+        }
+
+        /* 搜索高亮 */
+        .category-btn mark {
+            background: #ffd700;
+            color: #333;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+
+        /* 无搜索结果提示 */
+        .no-search-result {
+            text-align: center;
+            color: #718096;
+            font-size: 16px;
+            padding: 20px;
+            grid-column: 1 / -1;
+        }
+
+        /* 类别分组样式 */
+        .category-group-header {
+            font-size: 13px;
+            font-weight: 500;
+            color: white;
+            margin: 15px 0 8px 0;
+            padding: 6px 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            text-align: left;
+            box-shadow: 0 2px 6px rgba(102, 126, 234, 0.2);
+            position: relative;
+        }
+
+        .category-group-header:first-child {
+            margin-top: 5px;
+        }
+
+        .category-group-header::before {
+            content: '';
+            position: absolute;
+            left: 12px;
+            bottom: -4px;
+            width: 0;
+            height: 0;
+            border-left: 4px solid transparent;
+            border-right: 4px solid transparent;
+            border-top: 4px solid #764ba2;
+        }
+
+        .category-group {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+            gap: 15px;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: #f8faff;
+            border-radius: 12px;
+            border: 2px solid #e2e8f0;
+        }
+
+        /* 响应式设计 - 分组 */
+        @media (max-width: 768px) {
+            .category-group-header {
+                font-size: 16px;
+                margin: 20px 0 12px 0;
+                padding: 10px 16px;
+            }
+            
+            .category-group {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 12px;
+                padding: 15px;
+                margin-bottom: 25px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .category-group-header {
+                font-size: 15px;
+                margin: 15px 0 10px 0;
+                padding: 8px 12px;
+            }
+            
+            .category-group {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+                gap: 10px;
+                padding: 12px;
+                margin-bottom: 20px;
+            }
+        }
+
+        .category-buttons {
+            display: block;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 10px;
+        }
+
+        .category-btn {
+            padding: 12px 10px;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            text-align: center;
+            min-height: 45px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .category-btn::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.1), transparent);
+            transition: left 0.5s;
+        }
+
+        .category-btn:hover::before {
+            left: 100%;
+        }
+
+        .category-btn:hover {
+            border-color: #667eea;
+            background: #f8faff;
+            transform: translateY(-3px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.2);
+        }
+
+        .category-btn.correct {
+            background: #48bb78;
+            color: white;
+            border-color: #48bb78;
+            box-shadow: 0 4px 12px rgba(72, 187, 120, 0.3);
+            transform: scale(1.05);
+        }
+
+        .category-btn.wrong {
+            background: #f56565;
+            color: white;
+            border-color: #f56565;
+            box-shadow: 0 4px 12px rgba(245, 101, 101, 0.3);
+            animation: shake 0.5s ease-in-out;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        /* 响应式设计 */
+        @media (max-width: 768px) {
+            .category-buttons {
+                grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+                gap: 12px;
+                padding: 15px;
+            }
+            
+            .category-btn {
+                padding: 14px 12px;
+                font-size: 15px;
+                min-height: 50px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .category-buttons {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+                gap: 10px;
+                padding: 10px;
+            }
+            
+            .category-btn {
+                padding: 12px 8px;
+                font-size: 14px;
+                min-height: 45px;
+            }
+        }
+
+        /* 结果界面 */
+        .game-result {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .result-score {
+            font-size: 72px;
+            font-weight: 700;
+            color: #667eea;
+            margin: 30px 0;
+        }
+
+        .result-stats {
+            display: flex;
+            justify-content: center;
+            gap: 40px;
+            margin: 40px 0;
+            flex-wrap: wrap;
+        }
+
+        .result-stat {
+            text-align: center;
+        }
+
+        .result-stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+
+        .result-stat-label {
+            font-size: 16px;
+            color: #718096;
+            margin-top: 8px;
+        }
+
+        .error-review {
+            max-width: 800px;
+            margin: 40px auto;
+            text-align: left;
+        }
+
+        .error-item {
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            background: #f7fafc;
+            border-radius: 12px;
+            margin-bottom: 15px;
+            align-items: center;
+        }
+
+        .error-item img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .error-info {
+            flex: 1;
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            margin-top: 30px;
+            flex-wrap: wrap;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+                margin: 5px;
+                border-radius: 12px;
+            }
+
+            body {
+                padding: 5px;
+            }
+
+            .mode-buttons {
+                flex-direction: column;
+                align-items: center;
+                gap: 15px;
+            }
+
+            .mode-card {
+                width: 100%;
+                max-width: 350px;
+                padding: 20px 15px;
+            }
+
+            .game-mode-buttons {
+                grid-template-columns: 1fr;
+                gap: 10px;
+            }
+
+            .category-buttons {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+                gap: 10px;
+                padding: 10px;
+            }
+
+            .result-stats {
+                flex-direction: column;
+                gap: 15px;
+            }
+
+            /* 制作模式按钮优化 */
+            .tabs {
+                flex-direction: row;
+                gap: 4px;
+                margin-bottom: 15px;
+                justify-content: space-between;
+            }
+
+            .tab {
+                flex: 1;
+                padding: 8px 6px;
+                font-size: 12px;
+                margin: 0;
+                text-align: center;
+                min-height: 40px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+
+            /* 图片网格优化 */
+            .image-grid {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+                gap: 8px;
+            }
+
+            .image-item img {
+                height: 100px;
+            }
+
+            /* 控制按钮区域优化 */
+            .upload-zone {
+                padding: 15px 10px;
+            }
+
+            /* 游戏界面移动端优化 */
+            .game-header {
+                flex-direction: row;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                padding: 8px;
+                flex-wrap: nowrap;
+            }
+
+            .game-stats {
+                display: flex;
+                gap: 6px;
+                flex-shrink: 1;
+            }
+
+            .stat-item {
+                text-align: center;
+                min-width: 40px;
+            }
+
+            .stat-label {
+                font-size: 9px;
+                margin-bottom: 2px;
+            }
+
+            .stat-value {
+                font-size: 14px;
+            }
+
+            .game-header > div:last-child {
+                display: flex;
+                gap: 4px;
+                flex-shrink: 0;
+            }
+
+            .game-header button {
+                padding: 6px 8px;
+                font-size: 12px;
+                min-width: auto;
+            }
+
+            .image-display {
+                padding: 10px;
+                margin-bottom: 15px;
+            }
+
+            .image-display img {
+                max-height: 250px;
+            }
+
+            .category-search {
+                padding: 0 10px;
+                margin-bottom: 10px;
+            }
+
+            .category-search input {
+                padding: 8px 12px;
+                font-size: 14px;
+            }
+
+            /* 游戏模式选择优化 */
+            .game-mode-btn {
+                padding: 15px 10px;
+                min-height: 60px;
+            }
+
+            .game-mode-btn h3 {
+                font-size: 16px;
+                margin-bottom: 6px;
+            }
+
+            .game-mode-btn p {
+                font-size: 12px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 12px;
+                margin: 5px;
+                border-radius: 12px;
+            }
+
+            body {
+                padding: 5px;
+            }
+
+            .welcome-screen h1 {
+                font-size: 26px;
+                margin-bottom: 15px;
+                white-space: nowrap;
+            }
+
+            .mode-card {
+                padding: 20px 15px;
+            }
+
+            .mode-card h2 {
+                font-size: 24px;
+            }
+
+            .category-buttons {
+                grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+                gap: 12px;
+                padding: 12px;
+            }
+
+            .category-btn {
+                padding: 15px 8px;
+                font-size: 14px;
+                min-height: 50px;
+            }
+
+            /* 图片网格进一步优化 */
+            .image-grid {
+                grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+                gap: 10px;
+            }
+
+            .image-item img {
+                height: 100px;
+            }
+
+            /* 按钮文字大小 */
+            button {
+                font-size: 15px;
+                padding: 14px 20px;
+            }
+
+            .tab {
+                padding: 18px 15px;
+                font-size: 15px;
+            }
+
+            /* 游戏界面进一步优化 */
+            .game-header {
+                padding: 12px;
+            }
+
+            .image-display {
+                padding: 8px;
+                margin-bottom: 10px;
+            }
+
+            .image-display img {
+                max-height: 220px;
+            }
+
+            .category-search {
+                padding: 0 8px;
+                margin-bottom: 8px;
+            }
+
+            .category-search input {
+                padding: 6px 10px;
+                font-size: 13px;
+            }
+
+            /* 控制按钮行间距调整 */
+            .button-row {
+                gap: 8px;
+            }
+
+            .button-row button,
+            .button-row select {
+                min-height: 44px;
+                font-size: 14px;
+                padding: 10px 12px;
+            }
+
+            /* 游戏统计显示优化 */
+            .stat-value {
+                font-size: 20px;
+            }
+
+            .stat-label {
+                font-size: 12px;
+            }
+        }
+
+        /* 主界面水印样式 */
+        .welcome-watermark {
+            position: absolute;
+            bottom: 0px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 255, 255, 0.9);
+            padding: 4px 8px;
+            font-size: 14px;
+            color: #4a5568;
+            line-height: 1.4;
+            z-index: 100;
+            backdrop-filter: blur(5px);
+        }
+
+        .welcome-watermark .watermark-line {
+            margin: 0;
+        }
+
+        .welcome-watermark .watermark-line:first-child {
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 2px;
+        }
+
+        /* 移动端控制按钮布局 */
+        .control-buttons-mobile {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 12px;
+            width: 100%;
+        }
+
+        .button-row button,
+        .button-row select {
+            flex: 1;
+            min-height: 48px;
+            font-size: 15px;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        /* 游戏界面优化 */
+        .game-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .image-display {
+            text-align: center;
+            margin-bottom: 30px;
+            padding: 20px;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        .image-display img {
+            max-width: 100%;
+            max-height: 400px;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .category-search {
+            margin-bottom: 20px;
+            padding: 0 20px;
+        }
+
+        .category-search input {
+            width: 100%;
+            padding: 15px 20px;
+            font-size: 16px;
+            border: 2px solid #e2e8f0;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: all 0.3s ease;
+        }
+
+        .category-search input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+        #bulkCategorySelect {
+            padding: 12px 24px !important;
+            background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+            background-color: #10b981 !important;
+            border: none !important;
+            border-radius: 10px !important;
+            color: white !important;
+            font-weight: 600 !important;
+            cursor: pointer !important;
+            transition: all 0.3s ease !important;
+            font-size: 15px !important;
+            box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4) !important;
+            min-width: 120px !important;
+            width: auto !important;
+            appearance: none !important;
+            -webkit-appearance: none !important;
+            -moz-appearance: none !important;
+            background-image: url('data:image/svg+xml;charset=US-ASCII,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 4 5"><path fill="white" d="M2 0L0 2h4zm0 5L0 3h4z"/></svg>') !important;
+            background-repeat: no-repeat !important;
+            background-position: right 12px center !important;
+            background-size: 12px !important;
+            padding-right: 40px !important;
+            outline: none !important;
+            -webkit-box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4) !important;
+            -moz-box-shadow: 0 4px 12px rgba(16, 185, 129, 0.4) !important;
+        }
+
+        #bulkCategorySelect:hover {
+            background: linear-gradient(135deg, #059669 0%, #047857 100%) !important;
+            transform: translateY(-1px) !important;
+            box-shadow: 0 6px 16px rgba(16, 185, 129, 0.5) !important;
+        }
+
+        #bulkCategorySelect:focus {
+            outline: none !important;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3) !important;
+        }
+
+        /* 下拉选项样式 */
+        #bulkCategorySelect option {
+            color: #1f2937 !important;
+            background: #ffffff !important;
+            font-weight: 600 !important;
+            padding: 12px 16px !important;
+            border: none !important;
+            font-size: 14px !important;
+        }
+
+        #bulkCategorySelect option:hover {
+            background: #f3f4f6 !important;
+            color: #111827 !important;
+        }
+
+        #bulkCategorySelect option:checked {
+            background: #10b981 !important;
+            color: white !important;
+        }
+    </style>
+<script src="https://puc.poecdn.net/authenticated_preview_page/syncedState.3f7572448765332f3047.js"></script></head>
+<body>
+    <div class="container">
+        <!-- 欢迎界面 -->
+        <div id="welcomeScreen" class="welcome-screen">
+            <h1>🎮 实物分类游戏</h1>
+            <p style="font-size: 18px; color: #718096; margin-bottom: 20px;">
+                选择一个模式开始吧！
+            </p>
+            <div class="mode-buttons">
+                <div class="mode-card" onclick="showCreatorMode()">
+                    <h2>🛠️ 制作模式</h2>
+                    <p>上传图片、创建分类、设计主题，制作属于你的分类游戏</p>
+                </div>
+                <div class="mode-card" onclick="showGameMode()">
+                    <h2>🎯 游戏模式</h2>
+                    <p>开始挑战，测试你的分类能力</p>
+                </div>
+            </div>
+            
+            <!-- 主界面水印 -->
+            <div class="welcome-watermark">
+                <div class="watermark-line">艺恩整理</div>
+                <div class="watermark-line">制作：天琦 丨 致谢：小凡</div>
+            </div>
+        </div>
+
+        <!-- 制作模式 -->
+        <div id="creatorMode" class="creator-mode">
+            <h1>🛠️ 制作模式</h1>
+            
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('images')">📷 图片管理</button>
+                <button class="tab" onclick="switchTab('categories')">📁 分类管理</button>
+                <button class="tab" onclick="switchTab('themes')">🎨 主题管理</button>
+            </div>
+
+            <!-- 图片管理标签 -->
+            <div id="imagesTab" class="tab-content active">
+                <h2>图片上传</h2>
+                <div class="upload-zone" id="uploadZone">
+                    <p style="font-size: 18px; margin-bottom: 10px;">📷 点击或拖拽上传图片</p>
+                    <p style="color: #718096;">支持 JPG、PNG 格式</p>
+                    <div style="margin-top: 15px;">
+                        <button class="btn-primary" onclick="selectFiles()">选择文件</button>
+                        <button class="btn-secondary" onclick="loadImagesFromFolder()" style="margin-left: 10px;">选择文件夹</button>
+                    </div>
+                    <input type="file" id="imageInput" accept="image/*" multiple="" style="display: none;">
+                </div>
+
+                <div style="margin-bottom: 20px; display: flex; gap: 15px; align-items: center; flex-wrap: wrap; justify-content: space-between; padding: 20px; background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.1);">
+                    <!-- 移动端优化：垂直布局 -->
+                    <div class="control-buttons-mobile">
+                        <!-- 第一行：图片操作按钮 -->
+                        <div class="button-row">
+                            <button id="selectAllBtn" onclick="toggleSelectAll()" 
+                                    style="padding: 12px 24px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; border-radius: 10px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4); flex: 1; min-height: 48px;">
+                                全选
+                            </button>
+                            <button onclick="deleteSelectedImages()" 
+                                    style="padding: 12px 24px; background: linear-gradient(135deg, #ff6b6b 0%, #ee5a52 100%); border: none; border-radius: 10px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4); flex: 1; min-height: 48px;">
+                                删除选中
+                            </button>
+                        </div>
+                        
+                        <!-- 第二行：分类选择 -->
+                        <div class="button-row">
+                            <select id="bulkCategorySelect" onchange="bulkSetCategory()" style="padding: 12px 15px; border: 2px solid #667eea; border-radius: 8px; background: white; color: #4a5568; font-size: 15px; cursor: pointer; flex: 1; min-height: 48px;">
+                                <option value="">选择分类...</option>
+                            </select>
+                        </div>
+                        
+                        <!-- 第三行：学习模式 -->
+                        <div class="button-row">
+                            <button id="learningModeBtn" onclick="toggleLearningMode()" 
+                                    style="padding: 12px 24px; background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%); border: none; border-radius: 10px; color: white; font-weight: 600; cursor: pointer; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 4px 12px rgba(78, 205, 196, 0.4); flex: 1; min-height: 48px;">
+                                学习模式
+                            </button>
+                            
+                            <select id="learningCategorySelect" style="display: none; padding: 12px 15px; border: 2px solid #4ecdc4; border-radius: 8px; background: white; color: #4a5568; font-size: 15px; cursor: pointer; transition: all 0.3s ease; box-shadow: 0 2px 4px rgba(0,0,0,0.1); flex: 1; min-height: 48px;" onchange="filterImagesByCategory()">
+                                <option value="all">所有</option>
+                            </select>
+                        </div>
+                        
+                        <!-- 第四行：文件操作按钮 -->
+                        <div class="button-row">
+                            <button class="btn-secondary" onclick="showWelcomeScreen()" style="padding: 12px 20px; background: linear-gradient(135deg, #a0aec0 0%, #718096 100%); border: none; border-radius: 8px; color: white; font-weight: 500; cursor: pointer; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 3px 8px rgba(160, 174, 192, 0.4); flex: 1; min-height: 48px;">返回首页</button>
+                            <button class="btn-primary" onclick="loadFromLocal()" style="padding: 12px 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border: none; border-radius: 8px; color: white; font-weight: 500; cursor: pointer; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 3px 8px rgba(102, 126, 234, 0.4); flex: 1; min-height: 48px;">📁 读取</button>
+                            <button class="btn-success" onclick="saveToLocal()" style="padding: 12px 20px; background: linear-gradient(135deg, #48bb78 0%, #38a169 100%); border: none; border-radius: 8px; color: white; font-weight: 500; cursor: pointer; transition: all 0.3s ease; font-size: 15px; box-shadow: 0 3px 8px rgba(72, 187, 120, 0.4); flex: 1; min-height: 48px;">💾 保存</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="image-grid" id="imageGrid"></div>
+            </div>
+
+            <!-- 分类管理标签 -->
+             <div id="categoriesTab" class="tab-content">
+                 <h2>分类管理</h2>
+                 <div class="add-category">
+                     <input type="text" id="newCategoryInput" placeholder="输入新分类名称...">
+                     <select id="categoryTypeSelect">
+                        <option value="main">大类</option>
+                        <option value="middle">中类</option>
+                        <option value="sub">小类</option>
+                    </select>
+                     <select id="parentCategorySelect" style="display: none;">
+                         <option value="">选择父分类...</option>
+                     </select>
+                     <button class="btn-primary" onclick="addCategory()">添加分类</button>
+                 </div>
+                 <div class="category-list" id="categoryList"></div>
+             </div>
+
+            <!-- 主题管理标签 -->
+            <div id="themesTab" class="tab-content">
+                <h2>主题管理</h2>
+                <div class="add-theme">
+                    <input type="text" id="newThemeInput" placeholder="输入新主题名称...">
+                    <button class="btn-primary" onclick="addTheme()">添加主题</button>
+                </div>
+                <div class="theme-list" id="themeList"></div>
+            </div>
+
+
+        </div>
+
+        <!-- 游戏模式 -->
+        <div id="gameMode" class="game-mode">
+            
+            <!-- 游戏开始界面 -->
+            <div id="gameStart" class="game-start">
+                <h1>🎯 实物分类游戏</h1>
+                
+                <div class="game-options">
+                    <div class="option-group">
+                        <label>选择主题</label>
+                        <select id="themeSelect"></select>
+                    </div>
+
+                    <div class="option-group">
+                        <label>选择游戏模式</label>
+                        <div class="game-mode-buttons" id="gameModeButtons">
+                            <div class="game-mode-btn" data-mode="quick" onclick="selectGameMode('quick')">
+                                <h3>⚡ 快速</h3>
+                                <p>10题</p>
+                            </div>
+                            <div class="game-mode-btn" data-mode="standard" onclick="selectGameMode('standard')">
+                                <h3>📝 标准</h3>
+                                <p>20题</p>
+                            </div>
+                            <div class="game-mode-btn" data-mode="marathon" onclick="selectGameMode('marathon')">
+                                <h3>📚 题海</h3>
+                                <p>全部题目</p>
+                            </div>
+                            <div class="game-mode-btn" data-mode="timed" onclick="selectGameMode('timed')">
+                                <h3>⏱️ 计时</h3>
+                                <p>20题限时</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="action-buttons">
+                    <button class="btn-secondary" onclick="showWelcomeScreen()">返回首页</button>
+                    <button class="btn-success" id="continueBtn" onclick="continueGame()" style="display: none;">继续上次游戏</button>
+                    <button class="btn-primary" onclick="startGame()">开始游戏</button>
+                </div>
+            </div>
+
+            <!-- 游戏进行界面 -->
+            <div id="gamePlaying" class="game-playing">
+                <div class="game-header">
+                    <div class="game-stats">
+                        <div class="stat-item">
+                            <div class="stat-label">得分</div>
+                            <div class="stat-value" id="scoreDisplay">0</div>
+                        </div>
+                        <div class="stat-item">
+                            <div class="stat-label">进度</div>
+                            <div class="stat-value" id="progressDisplay">0/0</div>
+                        </div>
+                        <div class="stat-item" id="timerStat" style="display: none;">
+                            <div class="stat-label">剩余时间</div>
+                            <div class="stat-value" id="timerDisplay">0:00</div>
+                        </div>
+                    </div>
+                    <div>
+                        <button class="btn-secondary" id="pauseBtn" onclick="togglePause()">暂停</button>
+                        <button class="btn-primary" onclick="backToMain()">返回首页</button>
+                    </div>
+                </div>
+
+                <div class="image-display">
+                    <img id="currentImage" src="" alt="分类图片">
+                </div>
+
+                <!-- 类别搜索框 -->
+                <div class="category-search">
+                    <input type="text" id="categorySearch" placeholder="输入类别名称或首字母快速搜索..." autocomplete="off">
+                </div>
+
+                <div class="category-buttons" id="categoryButtons"></div>
+            </div>
+
+            <!-- 游戏结果界面 -->
+            <div id="gameResult" class="game-result">
+                <h1>🎉 游戏结束</h1>
+                <div class="result-score" id="finalScore">0</div>
+                
+                <div class="result-stats">
+                    <div class="result-stat">
+                        <div class="result-stat-value" id="totalQuestions">0</div>
+                        <div class="result-stat-label">总题数</div>
+                    </div>
+                    <div class="result-stat">
+                        <div class="result-stat-value" id="correctCount">0</div>
+                        <div class="result-stat-label">正确</div>
+                    </div>
+                    <div class="result-stat">
+                        <div class="result-stat-value" id="wrongCount">0</div>
+                        <div class="result-stat-label">错误</div>
+                    </div>
+                </div>
+
+                <div class="error-review" id="errorReview"></div>
+
+                <div class="action-buttons">
+                    <button class="btn-secondary" onclick="showWelcomeScreen()">返回首页</button>
+                    <button class="btn-success" onclick="downloadScoreCard()">📥 下载成绩卡</button>
+                    <button class="btn-primary" onclick="startGame()">再玩一次</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 拼音首字母映射表
+        const pinyinMap = {
+            '短': 'd', '袖': 'x', 'T': 't', '恤': 'x', '吊': 'd', '带': 'd',
+            '衬': 'c', '衣': 'y', '长': 'c', '卫': 'w', '打': 'd', '底': 'd',
+            '衫': 's', '针': 'z', '织': 'z', '开': 'k', '毛': 'm', '马': 'm',
+            '甲': 'j', '牛': 'n', '仔': 'z', '外': 'w', '套': 't', '风': 'f',
+            '呢': 'n', '大': 'd', '羊': 'y', '绒': 'r', '服': 'f', '棉': 'm',
+            '裤': 'k', '运': 'y', '动': 'd', '休': 'x', '闲': 'x', '短': 'd',
+            '裙': 'q', '半': 'b', '连': 'l', '体': 't', '内': 'n', '袜': 'w',
+            '子': 'z', '睡': 's', '羽': 'y', '绒': 'r', '西': 'x', '装': 'z',
+            '礼': 'l', '婚': 'h', '纱': 's', '晚': 'w', '服': 'f',
+            '职': 'z', '业': 'y', '工': 'g', '作': 'z', '校': 'x', '制': 'z',
+            '健': 'j', '身': 's', '瑜': 'y', '伽': 'j',
+            '泳': 'y', '比': 'b', '基': 'j', '尼': 'n', '沙': 's', '滩': 't',
+            '七': 'q', '分': 'f', '九': 'j',
+            '紧': 'j', '阔': 'k', '腿': 't', '喇': 'l', '叭': 'b',
+            '直': 'z', '筒': 't', '锥': 'z', '形': 'x', '哈': 'h', '伦': 'l',
+            '背': 'b', '百': 'b', '褶': 'z', 'A': 'a', '字': 'z', '包': 'b', '臀': 't',
+            '鱼': 'y', '尾': 'w', '蓬': 'p', '高': 'g', '腰': 'y',
+            '低': 'd', '中': 'z', '迷': 'm', '你': 'n', '及': 'j', '膝': 'x',
+            '过': 'g', '踝': 'h', '拖': 't', '地': 'd', '雪': 'x', '纺': 'f',
+            '真': 'z', '丝': 's', '蕾': 'l', '欧': 'o', '根': 'g',
+            '纱': 's', '缎': 'd', '面': 'm', '麻': 'm', '亚': 'y', '印': 'y', '花': 'h', '格': 'g',
+            '条': 't', '纹': 'w', '波': 'b', '点': 'd', '纯': 'c',
+            '色': 's', '拼': 'p', '接': 'j', '撞': 'z', '渐': 'j', '变': 'b',
+            '民': 'm', '族': 'z', '复': 'f', '古': 'g', '甜': 't',
+            '美': 'm', '性': 'x', '感': 'g', '可': 'k', '爱': 'a', '清': 'q',
+            '新': 'x', '优': 'y', '雅': 'y', '知': 'z', '帅': 's',
+            '气': 'q', '酷': 'k', '朋': 'p', '克': 'k', '嘻': 'x',
+            '街': 'j', '头': 't', '韩': 'h', '式': 's',
+            '日': 'r', '系': 'x', '森': 's', '女': 'n', '法': 'f',
+            '浪': 'l', '漫': 'm', '英': 'y', '学': 'x',
+            '院': 'y', '简': 'j', '约': 'y', '时': 's', '尚': 's',
+            '潮': 'c', '流': 'l', '个': 'g', '前': 'q',
+            '艺': 'y', '术': 's', '米': 'm',
+            '嬉': 'x', '皮': 'p', '哥': 'g', '特': 't',
+            '洛': 'l', '丽': 'l', '塔': 't', '萝': 'l', '莉': 'l', '御': 'y',
+            '姐': 'j', '熟': 's', '少': 's', '青': 'q',
+            '春': 'c', '活': 'h', '力': 'l', '阳': 'y', '光': 'g', '温': 'w',
+            '柔': 'r', '淑': 's', '典': 'd', '贵': 'g', '奢': 's', '华': 'h', '轻': 'q', '商': 's',
+            '务': 'w', '正': 'z', '度': 'd',
+            '假': 'j', '居': 'j', '家': 'j', '文': 'w', '胸': 'x', '罩': 'z',
+            '贴': 't', '塑': 's', '保': 'b',
+            '暖': 'n', '秋': 'q',
+            '船': 'c', '安': 'a', '全': 'q', '平': 'p',
+            '角': 'j', '三': 's', '丁': 'd', '无': 'w', '痕': 'h',
+            '生': 's', '理': 'l', '帽': 'm',
+            '围': 'w', '巾': 'j', '披': 'p',
+            '肩': 'j', '手': 's', '链': 'l', '项': 'x',
+            '耳': 'e', '环': 'h', '戒': 'j', '指': 'z',
+            '针': 'z', '发': 'f', '夹': 'j', '眼': 'y',
+            '镜': 'j', '墨': 'm', '太': 't', '表': 'b',
+            '提': 't', '单': 'd', '双': 's',
+            '斜': 'x', '挎': 'k', '拿': 'n',
+            '钱': 'q', '卡': 'k', '化': 'h',
+            '妆': 'z', '旅': 'l', '行': 'x',
+            '李': 'l', '箱': 'x', '鞋': 'x', '跟': 'g',
+            '帆': 'f', '布': 'b', '靴': 'x',
+            '丁': 'd', '雨': 'y', '凉': 'l',
+            '人': 'r', '一': 'y',
+            '厚': 'h', '洞': 'd', '豆': 'd', '乐': 'l', '福': 'f',
+            '津': 'j', '德': 'd', '切': 'q',
+            '尔': 'e', '骑': 'q', '士': 's'
+        };
+
+        // 获取字符串的拼音首字母
+        function getPinyinInitials(str) {
+            return str.split('').map(char => pinyinMap[char] || char.toLowerCase()).join('');
+        }
+
+        // 改进的搜索匹配函数
+        function matchesSearch(categoryName, searchTerm) {
+            const lowerSearchTerm = searchTerm.toLowerCase().trim();
+            const lowerCategoryName = categoryName.toLowerCase();
+            
+            // 直接匹配类别名称
+            if (lowerCategoryName.includes(lowerSearchTerm)) {
+                return true;
+            }
+            
+            // 拼音首字母匹配
+            const pinyinInitials = getPinyinInitials(categoryName);
+            if (pinyinInitials.includes(lowerSearchTerm)) {
+                return true;
+            }
+            
+            // 支持部分拼音首字母匹配
+            if (lowerSearchTerm.length >= 2) {
+                for (let i = 0; i <= pinyinInitials.length - lowerSearchTerm.length; i++) {
+                    if (pinyinInitials.substr(i, lowerSearchTerm.length) === lowerSearchTerm) {
+                        return true;
+                    }
+                }
+            }
+            
+            return false;
+        }
+
+        // 全局数据存储
+        let gameData = {
+            images: [],
+            categories: [],
+            themes: []
+        };
+
+        let gameState = {
+            currentTheme: null,
+            currentMode: 'standard',
+            questions: [],
+            currentQuestionIndex: 0,
+            score: 0,
+            correctAnswers: 0,
+            wrongAnswers: [],
+            timer: null,
+            timeRemaining: 0,
+            isPaused: false // 新增暂停状态
+        };
+
+        // 初始化默认分类
+        const defaultCategories = [
+            // 大类
+            { name: '上衣', type: 'main', parentId: null },
+            { name: '外套', type: 'main', parentId: null },
+            { name: '下装', type: 'main', parentId: null },
+            { name: '连体装', type: 'main', parentId: null },
+            { name: '内衣配饰', type: 'main', parentId: null },
+            
+            // 上衣小类
+            { name: '短袖', type: 'sub', parentId: null },
+            { name: 'T恤', type: 'sub', parentId: null },
+            { name: '吊带', type: 'sub', parentId: null },
+            { name: '衬衣', type: 'sub', parentId: null },
+            { name: '长袖', type: 'sub', parentId: null },
+            { name: '卫衣', type: 'sub', parentId: null },
+            { name: '打底衫', type: 'sub', parentId: null },
+            { name: '针织衫', type: 'sub', parentId: null },
+            { name: '开衫', type: 'sub', parentId: null },
+            { name: '毛衣', type: 'sub', parentId: null },
+            { name: '马甲', type: 'sub', parentId: null },
+            
+            // 外套小类
+            { name: '牛仔外套', type: 'sub', parentId: null },
+            { name: '风衣', type: 'sub', parentId: null },
+            { name: '毛呢大衣', type: 'sub', parentId: null },
+            { name: '羊绒大衣', type: 'sub', parentId: null },
+            { name: '羽绒服', type: 'sub', parentId: null },
+            { name: '棉服', type: 'sub', parentId: null },
+            
+            // 下装小类
+            { name: '牛仔裤', type: 'sub', parentId: null },
+            { name: '运动裤', type: 'sub', parentId: null },
+            { name: '休闲裤', type: 'sub', parentId: null },
+            { name: '短裤', type: 'sub', parentId: null },
+            { name: '短裙', type: 'sub', parentId: null },
+            { name: '半裙', type: 'sub', parentId: null },
+            
+            // 连体装小类
+            { name: '连衣裙', type: 'sub', parentId: null },
+            { name: '连体裤', type: 'sub', parentId: null },
+            
+            // 内衣配饰小类
+            { name: '内衣裤', type: 'sub', parentId: null },
+            { name: '袜子', type: 'sub', parentId: null },
+            { name: '打底裤', type: 'sub', parentId: null }
+        ];
+
+        // 初始化
+        function init() {
+            // 加载草稿
+            loadDraft();
+            
+            if (gameData.categories.length === 0) {
+                // 先创建大类
+                const mainCategories = defaultCategories.filter(cat => cat.type === 'main');
+                mainCategories.forEach(cat => {
+                    const mainCat = {
+                        id: generateId(),
+                        name: cat.name,
+                        type: 'main',
+                        parentId: null
+                    };
+                    gameData.categories.push(mainCat);
+                });
+                
+                // 然后创建小类并关联到对应的大类
+                const subCategories = defaultCategories.filter(cat => cat.type === 'sub');
+                subCategories.forEach(cat => {
+                    let parentId = null;
+                    
+                    // 根据分类名称自动分配到对应的大类
+                    if (['短袖', 'T恤', '吊带', '衬衣', '长袖', '卫衣', '打底衫', '针织衫', '开衫', '毛衣', '马甲'].includes(cat.name)) {
+                        parentId = gameData.categories.find(c => c.name === '上衣')?.id;
+                    } else if (['牛仔外套', '风衣', '毛呢大衣', '羊绒大衣', '羽绒服', '棉服'].includes(cat.name)) {
+                        parentId = gameData.categories.find(c => c.name === '外套')?.id;
+                    } else if (['牛仔裤', '运动裤', '休闲裤', '短裤', '短裙', '半裙'].includes(cat.name)) {
+                        parentId = gameData.categories.find(c => c.name === '下装')?.id;
+                    } else if (['连衣裙', '连体裤'].includes(cat.name)) {
+                        parentId = gameData.categories.find(c => c.name === '连体装')?.id;
+                    } else if (['内衣裤', '袜子', '打底裤'].includes(cat.name)) {
+                        parentId = gameData.categories.find(c => c.name === '内衣配饰')?.id;
+                    }
+                    
+                    gameData.categories.push({
+                        id: generateId(),
+                        name: cat.name,
+                        type: 'sub',
+                        parentId: parentId
+                    });
+                });
+            }
+            
+            if (gameData.themes.length === 0) {
+                gameData.themes.push({
+                    id: generateId(),
+                    name: '全部',
+                    categoryIds: gameData.categories.map(c => c.id)
+                });
+            }
+            setupUploadZone();
+            setupCategoryTypeSelect();
+            updateLearningCategoryOptions(); // 初始化学习模式类别选项
+        }
+
+        // 生成唯一ID
+        function generateId() {
+            return Date.now().toString(36) + Math.random().toString(36).substr(2);
+        }
+
+        // 设置分类类型选择器
+        function setupCategoryTypeSelect() {
+            const typeSelect = document.getElementById('categoryTypeSelect');
+            const parentSelect = document.getElementById('parentCategorySelect');
+            
+            if (typeSelect && parentSelect) {
+                typeSelect.addEventListener('change', function() {
+                    if (this.value === 'middle' || this.value === 'sub') {
+                        parentSelect.style.display = 'inline-block';
+                        updateParentCategorySelect();
+                    } else {
+                        parentSelect.style.display = 'none';
+                    }
+                });
+            }
+        }
+
+        // 更新父分类选择器
+        function updateParentCategorySelect() {
+            const parentSelect = document.getElementById('parentCategorySelect');
+            const typeSelect = document.getElementById('categoryTypeSelect');
+            if (!parentSelect || !typeSelect) return;
+            
+            parentSelect.innerHTML = '<option value="">选择父分类...</option>';
+            
+            const selectedType = typeSelect.value;
+            let availableParents = [];
+            
+            if (selectedType === 'middle') {
+                // 中类的父分类只能是大类
+                availableParents = gameData.categories.filter(cat => cat.type === 'main');
+            } else if (selectedType === 'sub') {
+                // 小类的父分类可以是大类或中类
+                availableParents = gameData.categories.filter(cat => cat.type === 'main' || cat.type === 'middle');
+            }
+            
+            availableParents.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat.id;
+                option.textContent = `${cat.name} (${cat.type === 'main' ? '大类' : '中类'})`;
+                parentSelect.appendChild(option);
+            });
+        }
+
+        // 设置上传区域
+        function setupUploadZone() {
+            const uploadZone = document.getElementById('uploadZone');
+            const imageInput = document.getElementById('imageInput');
+
+            // 只在点击非按钮区域时触发文件选择
+            uploadZone.addEventListener('click', (e) => {
+                // 如果点击的是按钮，不触发文件选择
+                if (e.target.tagName === 'BUTTON' || e.target.closest('button')) {
+                    return;
+                }
+                imageInput.click();
+            });
+            
+            imageInput.addEventListener('change', handleImageUpload);
+
+            uploadZone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadZone.classList.add('dragover');
+            });
+
+            uploadZone.addEventListener('dragleave', () => {
+                uploadZone.classList.remove('dragover');
+            });
+
+            uploadZone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadZone.classList.remove('dragover');
+                const files = e.dataTransfer.files;
+                processFiles(files);
+            });
+        }
+
+        // 处理图片上传
+        function handleImageUpload(e) {
+            const files = e.target.files;
+            processFiles(files);
+        }
+
+        function processFiles(files) {
+            Array.from(files).forEach(file => {
+                if (file.type.startsWith('image/')) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        compressImage(e.target.result, (compressedDataUrl) => {
+                            gameData.images.push({
+                                id: generateId(),
+                                base64Src: compressedDataUrl,
+                                categoryId: ''
+                            });
+                            renderImageGrid();
+                        });
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+        }
+
+        // 图片压缩
+        function compressImage(dataUrl, callback) {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                
+                let width = img.width;
+                let height = img.height;
+                const maxSize = 800;
+
+                if (width > height && width > maxSize) {
+                    height = (height * maxSize) / width;
+                    width = maxSize;
+                } else if (height > maxSize) {
+                    width = (width * maxSize) / height;
+                    height = maxSize;
+                }
+
+                canvas.width = width;
+                canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                callback(canvas.toDataURL('image/jpeg', 0.7));
+            };
+            img.src = dataUrl;
+        }
+
+        // 渲染图片网格
+        function renderImageGrid() {
+            const grid = document.getElementById('imageGrid');
+            grid.innerHTML = '';
+
+            // 根据学习模式筛选图片
+            let imagesToShow = gameData.images;
+            if (isLearningMode && currentFilterCategory !== 'all') {
+                if (currentFilterCategory === 'uncategorized') {
+                    // 显示未分类的图片（categoryId为空或null）
+                    imagesToShow = gameData.images.filter(image => !image.categoryId || image.categoryId === '');
+                } else {
+                    // 显示指定分类的图片
+                    imagesToShow = gameData.images.filter(image => image.categoryId === currentFilterCategory);
+                }
+            }
+
+            imagesToShow.forEach(image => {
+                const div = document.createElement('div');
+                div.className = 'image-item';
+                div.dataset.imageId = image.id;
+                div.onclick = (e) => {
+                    if (e.target.tagName !== 'BUTTON' && e.target.tagName !== 'SELECT') {
+                        div.classList.toggle('selected');
+                    }
+                };
+
+                const img = document.createElement('img');
+                img.src = image.base64Src;
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.innerHTML = '×';
+                deleteBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deleteImage(image.id);
+                };
+
+                const select = document.createElement('select');
+                select.innerHTML = '<option value="">未分类</option>';
+                gameData.categories.forEach(cat => {
+                    const option = document.createElement('option');
+                    option.value = cat.id;
+                    option.textContent = cat.name;
+                    option.selected = cat.id === image.categoryId;
+                    select.appendChild(option);
+                });
+                select.onchange = (e) => {
+                    e.stopPropagation();
+                    image.categoryId = e.target.value;
+                    // 更新学习模式的类别选项
+                    updateLearningCategoryOptions();
+                };
+
+                div.appendChild(img);
+                div.appendChild(deleteBtn);
+                div.appendChild(select);
+                grid.appendChild(div);
+            });
+
+            updateBulkCategorySelect();
+        }
+
+        // 删除图片
+        function deleteImage(id) {
+            gameData.images = gameData.images.filter(img => img.id !== id);
+            renderImageGrid();
+        }
+
+        // 切换全选/取消全选状态
+        let isAllSelected = false;
+        
+        function toggleSelectAll() {
+            const btn = document.getElementById('selectAllBtn');
+            const items = document.querySelectorAll('.image-item');
+            
+            if (isAllSelected) {
+                // 当前是全选状态，执行取消全选
+                items.forEach(item => {
+                    item.classList.remove('selected');
+                });
+                btn.textContent = '全选';
+                btn.style.background = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                btn.style.boxShadow = '0 2px 8px rgba(102, 126, 234, 0.3)';
+                isAllSelected = false;
+            } else {
+                // 当前是未全选状态，执行全选
+                items.forEach(item => {
+                    item.classList.add('selected');
+                });
+                btn.textContent = '取消全选';
+                btn.style.background = 'linear-gradient(135deg, #ffa726 0%, #fb8c00 100%)';
+                btn.style.boxShadow = '0 2px 8px rgba(255, 167, 38, 0.3)';
+                isAllSelected = true;
+            }
+        }
+
+        function selectAllImages() {
+            document.querySelectorAll('.image-item').forEach(item => {
+                item.classList.add('selected');
+            });
+        }
+
+        function deselectAllImages() {
+            document.querySelectorAll('.image-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+        }
+
+        // 删除选中的图片
+        function deleteSelectedImages() {
+            const selectedItems = document.querySelectorAll('.image-item.selected');
+            const idsToDelete = Array.from(selectedItems).map(item => item.dataset.imageId);
+            gameData.images = gameData.images.filter(img => !idsToDelete.includes(img.id));
+            renderImageGrid();
+        }
+
+        // 批量设置分类
+        function updateBulkCategorySelect() {
+            const select = document.getElementById('bulkCategorySelect');
+            select.innerHTML = '<option value="">选择分类...</option>';
+            gameData.categories.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat.id;
+                option.textContent = cat.name;
+                select.appendChild(option);
+            });
+        }
+
+        function bulkSetCategory() {
+            const categoryId = document.getElementById('bulkCategorySelect').value;
+            if (!categoryId) return;
+
+            const selectedItems = document.querySelectorAll('.image-item.selected');
+            selectedItems.forEach(item => {
+                const imageId = item.dataset.imageId;
+                const image = gameData.images.find(img => img.id === imageId);
+                if (image) {
+                    image.categoryId = categoryId;
+                }
+            });
+
+            renderImageGrid();
+            document.getElementById('bulkCategorySelect').value = '';
+            // 更新学习模式的类别选项
+            updateLearningCategoryOptions();
+        }
+
+        // 分类管理
+        function renderCategoryList() {
+            const list = document.getElementById('categoryList');
+            list.innerHTML = '';
+
+            // 先渲染大类
+            const mainCategories = gameData.categories.filter(cat => cat.type === 'main');
+            mainCategories.forEach(mainCategory => {
+                const div = document.createElement('div');
+                div.className = 'category-item main-category';
+                div.draggable = true;
+                div.dataset.categoryId = mainCategory.id;
+                div.dataset.categoryType = 'main';
+
+                // 添加拖拽手柄
+                const dragHandle = document.createElement('span');
+                dragHandle.className = 'drag-handle';
+                dragHandle.textContent = '⋮⋮';
+                dragHandle.title = '拖拽移动';
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = mainCategory.name;
+                input.onchange = (e) => {
+                    mainCategory.name = e.target.value;
+                    renderImageGrid();
+                    renderThemeList();
+                };
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn-danger';
+                deleteBtn.textContent = '删除';
+                deleteBtn.onclick = () => deleteCategory(mainCategory.id);
+
+                div.appendChild(dragHandle);
+                div.appendChild(input);
+                div.appendChild(deleteBtn);
+                
+                // 添加拖拽事件
+                setupDragEvents(div);
+                
+                list.appendChild(div);
+
+                // 渲染该大类下的中类
+                const middleCategories = gameData.categories.filter(cat => 
+                    cat.type === 'middle' && cat.parentId === mainCategory.id
+                );
+                middleCategories.forEach(middleCategory => {
+                    const middleDiv = document.createElement('div');
+                    middleDiv.className = 'category-item middle-category';
+                    middleDiv.draggable = true;
+                    middleDiv.dataset.categoryId = middleCategory.id;
+                    middleDiv.dataset.categoryType = 'middle';
+                    middleDiv.dataset.parentId = middleCategory.parentId;
+
+                    // 添加拖拽手柄
+                    const middleDragHandle = document.createElement('span');
+                    middleDragHandle.className = 'drag-handle';
+                    middleDragHandle.textContent = '⋮⋮';
+                    middleDragHandle.title = '拖拽移动';
+
+                    const middleInput = document.createElement('input');
+                    middleInput.type = 'text';
+                    middleInput.value = middleCategory.name;
+                    middleInput.onchange = (e) => {
+                        middleCategory.name = e.target.value;
+                        renderImageGrid();
+                        renderThemeList();
+                    };
+
+                    const middleDeleteBtn = document.createElement('button');
+                    middleDeleteBtn.className = 'btn-danger';
+                    middleDeleteBtn.textContent = '删除';
+                    middleDeleteBtn.onclick = () => deleteCategory(middleCategory.id);
+
+                    middleDiv.appendChild(middleDragHandle);
+                    middleDiv.appendChild(middleInput);
+                    middleDiv.appendChild(middleDeleteBtn);
+                    
+                    // 添加拖拽事件
+                    setupDragEvents(middleDiv);
+                    
+                    list.appendChild(middleDiv);
+
+                    // 渲染该中类下的小类
+                    const subCategories = gameData.categories.filter(cat => 
+                        cat.type === 'sub' && cat.parentId === middleCategory.id
+                    );
+                    subCategories.forEach(subCategory => {
+                        const subDiv = document.createElement('div');
+                        subDiv.className = 'category-item sub-category';
+                        subDiv.draggable = true;
+                        subDiv.dataset.categoryId = subCategory.id;
+                        subDiv.dataset.categoryType = 'sub';
+                        subDiv.dataset.parentId = subCategory.parentId;
+
+                        // 添加拖拽手柄
+                        const subDragHandle = document.createElement('span');
+                        subDragHandle.className = 'drag-handle';
+                        subDragHandle.textContent = '⋮⋮';
+                        subDragHandle.title = '拖拽移动';
+
+                        const subInput = document.createElement('input');
+                        subInput.type = 'text';
+                        subInput.value = subCategory.name;
+                        subInput.onchange = (e) => {
+                            subCategory.name = e.target.value;
+                            renderImageGrid();
+                            renderThemeList();
+                        };
+
+                        const subDeleteBtn = document.createElement('button');
+                        subDeleteBtn.className = 'btn-danger';
+                        subDeleteBtn.textContent = '删除';
+                        subDeleteBtn.onclick = () => deleteCategory(subCategory.id);
+
+                        subDiv.appendChild(subDragHandle);
+                        subDiv.appendChild(subInput);
+                        subDiv.appendChild(subDeleteBtn);
+                        
+                        // 添加拖拽事件
+                        setupDragEvents(subDiv);
+                        
+                        list.appendChild(subDiv);
+                    });
+                });
+
+                // 渲染该大类下直接的小类（兼容旧数据）
+                const directSubCategories = gameData.categories.filter(cat => 
+                    cat.type === 'sub' && cat.parentId === mainCategory.id
+                );
+                directSubCategories.forEach(subCategory => {
+                    const subDiv = document.createElement('div');
+                    subDiv.className = 'category-item sub-category';
+                    subDiv.draggable = true;
+                    subDiv.dataset.categoryId = subCategory.id;
+                    subDiv.dataset.categoryType = 'sub';
+                    subDiv.dataset.parentId = subCategory.parentId;
+
+                    // 添加拖拽手柄
+                    const subDragHandle = document.createElement('span');
+                    subDragHandle.className = 'drag-handle';
+                    subDragHandle.textContent = '⋮⋮';
+                    subDragHandle.title = '拖拽移动';
+
+                    const subInput = document.createElement('input');
+                    subInput.type = 'text';
+                    subInput.value = subCategory.name;
+                    subInput.onchange = (e) => {
+                        subCategory.name = e.target.value;
+                        renderImageGrid();
+                        renderThemeList();
+                    };
+
+                    const subDeleteBtn = document.createElement('button');
+                    subDeleteBtn.className = 'btn-danger';
+                    subDeleteBtn.textContent = '删除';
+                    subDeleteBtn.onclick = () => deleteCategory(subCategory.id);
+
+                    subDiv.appendChild(subDragHandle);
+                    subDiv.appendChild(subInput);
+                    subDiv.appendChild(subDeleteBtn);
+                    
+                    // 添加拖拽事件
+                    setupDragEvents(subDiv);
+                    
+                    list.appendChild(subDiv);
+                });
+            });
+
+            // 渲染没有父分类的分类（兼容旧数据）
+            const orphanCategories = gameData.categories.filter(cat => 
+                (!cat.type || cat.type === 'sub' || cat.type === 'middle') && !cat.parentId
+            );
+            orphanCategories.forEach(category => {
+                const div = document.createElement('div');
+                div.className = 'category-item';
+                div.draggable = true;
+                div.dataset.categoryId = category.id;
+                div.dataset.categoryType = category.type || 'orphan';
+
+                // 添加拖拽手柄
+                const dragHandle = document.createElement('span');
+                dragHandle.className = 'drag-handle';
+                dragHandle.textContent = '⋮⋮';
+                dragHandle.title = '拖拽移动';
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = category.name;
+                input.onchange = (e) => {
+                    category.name = e.target.value;
+                    renderImageGrid();
+                    renderThemeList();
+                };
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn-danger';
+                deleteBtn.textContent = '删除';
+                deleteBtn.onclick = () => deleteCategory(category.id);
+
+                div.appendChild(dragHandle);
+                div.appendChild(input);
+                div.appendChild(deleteBtn);
+                
+                // 添加拖拽事件
+                setupDragEvents(div);
+                
+                list.appendChild(div);
+            });
+        }
+
+        function addCategory() {
+            const input = document.getElementById('newCategoryInput');
+            const typeSelect = document.getElementById('categoryTypeSelect');
+            const parentSelect = document.getElementById('parentCategorySelect');
+            
+            const name = input.value.trim();
+            const type = typeSelect.value;
+            const parentId = (type === 'middle' || type === 'sub') ? parentSelect.value : null;
+            
+            if (name) {
+                if ((type === 'middle' || type === 'sub') && !parentId) {
+                    alert('请选择父分类！');
+                    return;
+                }
+                
+                gameData.categories.push({
+                    id: generateId(),
+                    name: name,
+                    type: type,
+                    parentId: parentId
+                });
+                
+                input.value = '';
+                typeSelect.value = 'main';
+                parentSelect.style.display = 'none';
+                
+                renderCategoryList();
+                renderImageGrid();
+                renderThemeList();
+            }
+        }
+
+        function deleteCategory(id) {
+            const category = gameData.categories.find(cat => cat.id === id);
+            if (!category) return;
+            
+            // 检查是否有子分类
+            const hasSubCategories = gameData.categories.some(cat => cat.parentId === id);
+            if (hasSubCategories) {
+                let confirmMessage = '';
+                if (category.type === 'main') {
+                    confirmMessage = '该大类下还有中类或小类，删除后所有子分类也会被删除，确定要删除吗？';
+                } else if (category.type === 'middle') {
+                    confirmMessage = '该中类下还有小类，删除后小类也会被删除，确定要删除吗？';
+                }
+                
+                if (!confirm(confirmMessage)) {
+                    return;
+                }
+                
+                // 递归删除所有子分类
+                function deleteChildCategories(parentId) {
+                    const childCategories = gameData.categories.filter(cat => cat.parentId === parentId);
+                    childCategories.forEach(child => {
+                        deleteChildCategories(child.id); // 递归删除子分类的子分类
+                        // 更新图片分类
+                        gameData.images.forEach(img => {
+                            if (img.categoryId === child.id) {
+                                img.categoryId = '';
+                            }
+                        });
+                        // 更新主题
+                        gameData.themes.forEach(theme => {
+                            theme.categoryIds = theme.categoryIds.filter(catId => catId !== child.id);
+                        });
+                    });
+                    // 删除所有子分类
+                    gameData.categories = gameData.categories.filter(cat => cat.parentId !== parentId);
+                }
+                
+                deleteChildCategories(id);
+            }
+            
+            // 删除分类本身
+            gameData.categories = gameData.categories.filter(cat => cat.id !== id);
+            
+            // 更新图片分类
+            gameData.images.forEach(img => {
+                if (img.categoryId === id) {
+                    img.categoryId = '';
+                }
+            });
+            
+            // 更新主题
+            gameData.themes.forEach(theme => {
+                theme.categoryIds = theme.categoryIds.filter(catId => catId !== id);
+            });
+            
+            renderCategoryList();
+            renderImageGrid();
+            renderThemeList();
+        }
+
+        // 拖拽功能相关函数
+        function setupDragEvents(element) {
+            element.addEventListener('dragstart', handleDragStart);
+            element.addEventListener('dragover', handleDragOver);
+            element.addEventListener('drop', handleDrop);
+            element.addEventListener('dragend', handleDragEnd);
+        }
+
+        let draggedElement = null;
+
+        function handleDragStart(e) {
+            draggedElement = e.target;
+            e.target.style.opacity = '0.5';
+            
+            // 设置拖拽数据
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/html', e.target.outerHTML);
+        }
+
+        function handleDragOver(e) {
+            if (e.preventDefault) {
+                e.preventDefault();
+            }
+            
+            e.dataTransfer.dropEffect = 'move';
+            
+            // 添加视觉反馈
+            const target = e.currentTarget;
+            if (target !== draggedElement) {
+                target.style.borderTop = '2px solid #007bff';
+            }
+            
+            return false;
+        }
+
+        function handleDrop(e) {
+            if (e.stopPropagation) {
+                e.stopPropagation();
+            }
+            
+            const target = e.currentTarget;
+            target.style.borderTop = '';
+            
+            if (draggedElement !== target) {
+                const draggedId = draggedElement.dataset.categoryId;
+                const draggedType = draggedElement.dataset.categoryType;
+                const targetId = target.dataset.categoryId;
+                const targetType = target.dataset.categoryType;
+                
+                // 处理不同的拖拽场景
+                if (draggedType === 'sub' && targetType === 'main') {
+                    // 小类拖拽到大类：改变父分类
+                    moveSubCategoryToMainCategory(draggedId, targetId);
+                } else if (draggedType === 'sub' && targetType === 'middle') {
+                    // 小类拖拽到中类：改变父分类
+                    moveSubCategoryToMiddleCategory(draggedId, targetId);
+                } else if (draggedType === 'sub' && targetType === 'sub') {
+                    // 小类拖拽到小类：重新排序小类
+                    reorderSubCategories(draggedId, targetId);
+                } else if (draggedType === 'middle' && targetType === 'main') {
+                    // 中类拖拽到大类：改变父分类
+                    moveMiddleCategoryToMainCategory(draggedId, targetId);
+                } else if (draggedType === 'middle' && targetType === 'middle') {
+                    // 中类拖拽到中类：重新排序中类
+                    reorderMiddleCategories(draggedId, targetId);
+                } else if (draggedType === 'main' && targetType === 'main') {
+                    // 大类拖拽到大类：重新排序
+                    reorderMainCategories(draggedId, targetId);
+                } else if (draggedType === 'orphan' && targetType === 'main') {
+                    // 孤儿分类拖拽到大类：转换为小类
+                    convertOrphanToSubCategory(draggedId, targetId);
+                } else if (draggedType === 'orphan' && targetType === 'middle') {
+                    // 孤儿分类拖拽到中类：转换为小类
+                    convertOrphanToSubCategory(draggedId, targetId);
+                }
+            }
+            
+            return false;
+        }
+
+        function handleDragEnd(e) {
+            e.target.style.opacity = '';
+            
+            // 清除所有拖拽样式
+            const categoryItems = document.querySelectorAll('.category-item');
+            categoryItems.forEach(item => {
+                item.style.borderTop = '';
+            });
+            
+            draggedElement = null;
+        }
+
+        // 移动小类到指定大类
+        function moveSubCategoryToMainCategory(subCategoryId, mainCategoryId) {
+            const subCategory = gameData.categories.find(cat => cat.id === subCategoryId);
+            if (subCategory) {
+                subCategory.parentId = mainCategoryId;
+                subCategory.type = 'sub';
+                renderCategoryList();
+                updateParentCategorySelect();
+            }
+        }
+
+        // 重新排序大类
+        function reorderMainCategories(draggedId, targetId) {
+            const categories = gameData.categories;
+            const draggedIndex = categories.findIndex(cat => cat.id === draggedId);
+            const targetIndex = categories.findIndex(cat => cat.id === targetId);
+            
+            if (draggedIndex !== -1 && targetIndex !== -1) {
+                // 移动数组元素
+                const draggedCategory = categories.splice(draggedIndex, 1)[0];
+                categories.splice(targetIndex, 0, draggedCategory);
+                renderCategoryList();
+            }
+        }
+
+        // 重新排序小类
+        function reorderSubCategories(draggedId, targetId) {
+            const draggedCategory = gameData.categories.find(cat => cat.id === draggedId);
+            const targetCategory = gameData.categories.find(cat => cat.id === targetId);
+            
+            if (draggedCategory && targetCategory) {
+                // 如果两个小类属于不同的父分类，先移动到目标小类的父分类下
+                if (draggedCategory.parentId !== targetCategory.parentId) {
+                    draggedCategory.parentId = targetCategory.parentId;
+                }
+                
+                // 获取同一父分类下的所有小类
+                const parentId = targetCategory.parentId;
+                const siblingCategories = gameData.categories.filter(cat => 
+                    cat.type === 'sub' && cat.parentId === parentId
+                );
+                
+                // 在数组中重新排序
+                const draggedIndex = gameData.categories.findIndex(cat => cat.id === draggedId);
+                const targetIndex = gameData.categories.findIndex(cat => cat.id === targetId);
+                
+                if (draggedIndex !== -1 && targetIndex !== -1) {
+                    // 移动数组元素
+                    const draggedCategoryData = gameData.categories.splice(draggedIndex, 1)[0];
+                    const newTargetIndex = gameData.categories.findIndex(cat => cat.id === targetId);
+                    gameData.categories.splice(newTargetIndex, 0, draggedCategoryData);
+                    renderCategoryList();
+                    updateParentCategorySelect();
+                }
+            }
+        }
+
+        // 移动小类到指定中类
+        function moveSubCategoryToMiddleCategory(subCategoryId, middleCategoryId) {
+            const subCategory = gameData.categories.find(cat => cat.id === subCategoryId);
+            if (subCategory) {
+                subCategory.parentId = middleCategoryId;
+                subCategory.type = 'sub';
+                renderCategoryList();
+                updateParentCategorySelect();
+            }
+        }
+
+        // 移动中类到指定大类
+        function moveMiddleCategoryToMainCategory(middleCategoryId, mainCategoryId) {
+            const middleCategory = gameData.categories.find(cat => cat.id === middleCategoryId);
+            if (middleCategory) {
+                middleCategory.parentId = mainCategoryId;
+                middleCategory.type = 'middle';
+                renderCategoryList();
+                updateParentCategorySelect();
+            }
+        }
+
+        // 重新排序中类
+        function reorderMiddleCategories(draggedId, targetId) {
+            const draggedCategory = gameData.categories.find(cat => cat.id === draggedId);
+            const targetCategory = gameData.categories.find(cat => cat.id === targetId);
+            
+            if (draggedCategory && targetCategory) {
+                // 如果两个中类属于不同的父分类，先移动到目标中类的父分类下
+                if (draggedCategory.parentId !== targetCategory.parentId) {
+                    draggedCategory.parentId = targetCategory.parentId;
+                }
+                
+                // 在数组中重新排序
+                const draggedIndex = gameData.categories.findIndex(cat => cat.id === draggedId);
+                const targetIndex = gameData.categories.findIndex(cat => cat.id === targetId);
+                
+                if (draggedIndex !== -1 && targetIndex !== -1) {
+                    // 移动数组元素
+                    const draggedCategoryData = gameData.categories.splice(draggedIndex, 1)[0];
+                    const newTargetIndex = gameData.categories.findIndex(cat => cat.id === targetId);
+                    gameData.categories.splice(newTargetIndex, 0, draggedCategoryData);
+                    renderCategoryList();
+                    updateParentCategorySelect();
+                }
+            }
+        }
+
+        // 将孤儿分类转换为小类
+        function convertOrphanToSubCategory(orphanId, parentCategoryId) {
+            const orphanCategory = gameData.categories.find(cat => cat.id === orphanId);
+            if (orphanCategory) {
+                orphanCategory.type = 'sub';
+                orphanCategory.parentId = parentCategoryId;
+                renderCategoryList();
+                updateParentCategorySelect();
+            }
+        }
+
+        // 主题管理
+        function renderThemeList() {
+            const list = document.getElementById('themeList');
+            list.innerHTML = '';
+
+            gameData.themes.forEach((theme, index) => {
+                const div = document.createElement('div');
+                div.className = 'theme-item';
+                div.style.flexDirection = 'column';
+                div.style.alignItems = 'flex-start';
+
+                const header = document.createElement('div');
+                header.style.display = 'flex';
+                header.style.width = '100%';
+                header.style.gap = '10px';
+                header.style.marginBottom = '10px';
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = theme.name;
+                input.disabled = index === 0; // 第一个主题不允许修改名称
+                input.onchange = (e) => {
+                    theme.name = e.target.value;
+                };
+
+                const deleteBtn = document.createElement('button');
+                deleteBtn.className = 'btn-danger';
+                deleteBtn.textContent = '删除';
+                deleteBtn.disabled = index === 0; // 第一个主题不允许删除
+                deleteBtn.onclick = () => deleteTheme(theme.id);
+
+                // 为非"全部"主题添加折叠按钮
+                if (index !== 0) {
+                    const collapseBtn = document.createElement('button');
+                    collapseBtn.className = 'btn-secondary';
+                    collapseBtn.textContent = theme.collapsed ? '展开' : '折叠';
+                    collapseBtn.onclick = () => {
+                        theme.collapsed = !theme.collapsed;
+                        renderThemeList();
+                    };
+                    header.appendChild(collapseBtn);
+                }
+
+                header.appendChild(input);
+                header.appendChild(deleteBtn);
+
+                const checkboxDiv = document.createElement('div');
+                checkboxDiv.className = 'category-checkboxes';
+
+                if (index === 0) {
+                    // "全部"主题自动包含所有分类
+                    theme.categoryIds = gameData.categories.map(c => c.id);
+                    checkboxDiv.innerHTML = '';
+                } else {
+                    // 如果主题被折叠，则隐藏分类选择
+                    if (theme.collapsed) {
+                        checkboxDiv.style.display = 'none';
+                    } else {
+                        checkboxDiv.style.display = 'block';
+                        renderThemeCategoryHierarchy(checkboxDiv, theme);
+                    }
+                }
+
+                div.appendChild(header);
+                div.appendChild(checkboxDiv);
+                list.appendChild(div);
+            });
+        }
+
+        // 渲染主题的三级分类层级选择器
+        function renderThemeCategoryHierarchy(container, theme) {
+            container.innerHTML = '';
+            
+            // 获取所有主分类
+            const mainCategories = gameData.categories.filter(cat => cat.type === 'main');
+            
+            mainCategories.forEach(mainCat => {
+                // 创建主分类容器
+                const mainDiv = document.createElement('div');
+                mainDiv.className = 'theme-main-category';
+                mainDiv.style.marginBottom = '16px';
+                mainDiv.style.border = '2px solid #3b82f6';
+                mainDiv.style.borderRadius = '12px';
+                mainDiv.style.padding = '16px';
+                mainDiv.style.backgroundColor = '#eff6ff';
+                mainDiv.style.boxShadow = '0 2px 4px rgba(59, 130, 246, 0.1)';
+
+                // 主分类复选框
+                const mainLabel = document.createElement('label');
+                mainLabel.style.display = 'flex';
+                mainLabel.style.alignItems = 'center';
+                mainLabel.style.fontWeight = '700';
+                mainLabel.style.fontSize = '16px';
+                mainLabel.style.color = '#1e40af';
+                mainLabel.style.marginBottom = '12px';
+                mainLabel.style.cursor = 'pointer';
+                mainLabel.style.transition = 'all 0.2s ease';
+
+                const mainCheckbox = document.createElement('input');
+                mainCheckbox.type = 'checkbox';
+                mainCheckbox.style.marginRight = '12px';
+                mainCheckbox.style.width = '18px';
+                mainCheckbox.style.height = '18px';
+                mainCheckbox.style.accentColor = '#3b82f6';
+                
+                // 检查主分类的选中状态（如果所有子分类都被选中，则主分类也应该被选中）
+                const allSubCategories = getAllSubCategories(mainCat.id);
+                const isMainSelected = theme.categoryIds.includes(mainCat.id);
+                const allSubSelected = allSubCategories.length > 0 && allSubCategories.every(sub => theme.categoryIds.includes(sub.id));
+                mainCheckbox.checked = isMainSelected || allSubSelected;
+                
+                // 主分类选择逻辑：选中时自动选中所有下级分类
+                mainCheckbox.onchange = (e) => {
+                    const isChecked = e.target.checked;
+                    
+                    if (isChecked) {
+                        // 选中主分类及其所有下级分类
+                        if (!theme.categoryIds.includes(mainCat.id)) {
+                            theme.categoryIds.push(mainCat.id);
+                        }
+                        allSubCategories.forEach(subCat => {
+                            if (!theme.categoryIds.includes(subCat.id)) {
+                                theme.categoryIds.push(subCat.id);
+                            }
+                        });
+                    } else {
+                        // 取消选中主分类及其所有下级分类
+                        theme.categoryIds = theme.categoryIds.filter(id => 
+                            id !== mainCat.id && !allSubCategories.some(sub => sub.id === id)
+                        );
+                    }
+                    renderThemeList(); // 重新渲染以更新状态
+                };
+
+                mainLabel.appendChild(mainCheckbox);
+                mainLabel.appendChild(document.createTextNode(mainCat.name));
+                mainDiv.appendChild(mainLabel);
+
+                // 获取该主分类下的中分类
+                const middleCategories = gameData.categories.filter(cat => 
+                    cat.type === 'middle' && cat.parentId === mainCat.id
+                );
+
+                if (middleCategories.length > 0) {
+                    const middleContainer = document.createElement('div');
+                    middleContainer.style.marginLeft = '24px';
+                    middleContainer.style.borderLeft = '3px solid #10b981';
+                    middleContainer.style.paddingLeft = '16px';
+                    middleContainer.style.marginTop = '8px';
+
+                    middleCategories.forEach(middleCat => {
+                        // 中分类容器
+                        const middleDiv = document.createElement('div');
+                        middleDiv.style.marginBottom = '12px';
+                        middleDiv.style.padding = '8px 12px';
+                        middleDiv.style.backgroundColor = '#f0fdf4';
+                        middleDiv.style.borderRadius = '8px';
+                        middleDiv.style.border = '1px solid #bbf7d0';
+
+                        // 中分类复选框
+                        const middleLabel = document.createElement('label');
+                        middleLabel.style.display = 'flex';
+                        middleLabel.style.alignItems = 'center';
+                        middleLabel.style.fontWeight = '600';
+                        middleLabel.style.fontSize = '14px';
+                        middleLabel.style.color = '#059669';
+                        middleLabel.style.marginBottom = '6px';
+                        middleLabel.style.cursor = 'pointer';
+                        middleLabel.style.transition = 'all 0.2s ease';
+
+                        const middleCheckbox = document.createElement('input');
+                        middleCheckbox.type = 'checkbox';
+                        middleCheckbox.style.marginRight = '10px';
+                        middleCheckbox.style.width = '16px';
+                        middleCheckbox.style.height = '16px';
+                        middleCheckbox.style.accentColor = '#10b981';
+                        
+                        // 检查中分类的选中状态
+                        const middleSubCategories = gameData.categories.filter(cat => 
+                            cat.type === 'sub' && cat.parentId === middleCat.id
+                        );
+                        const isMiddleSelected = theme.categoryIds.includes(middleCat.id);
+                        const allMiddleSubSelected = middleSubCategories.length > 0 && middleSubCategories.every(sub => theme.categoryIds.includes(sub.id));
+                        middleCheckbox.checked = isMiddleSelected || allMiddleSubSelected;
+                        
+                        // 中分类选择逻辑：选中时自动选中所有下级小分类
+                        middleCheckbox.onchange = (e) => {
+                            const isChecked = e.target.checked;
+                            
+                            if (isChecked) {
+                                // 选中中分类及其所有小分类
+                                if (!theme.categoryIds.includes(middleCat.id)) {
+                                    theme.categoryIds.push(middleCat.id);
+                                }
+                                middleSubCategories.forEach(subCat => {
+                                    if (!theme.categoryIds.includes(subCat.id)) {
+                                        theme.categoryIds.push(subCat.id);
+                                    }
+                                });
+                            } else {
+                                // 取消选中中分类及其所有小分类
+                                theme.categoryIds = theme.categoryIds.filter(id => 
+                                    id !== middleCat.id && !middleSubCategories.some(sub => sub.id === id)
+                                );
+                            }
+                            
+                            // 检查是否需要更新父分类状态
+                            updateParentCategoryStatus(theme, mainCat.id);
+                            renderThemeList(); // 重新渲染以更新状态
+                        };
+
+                        middleLabel.appendChild(middleCheckbox);
+                        middleLabel.appendChild(document.createTextNode(middleCat.name));
+                        middleDiv.appendChild(middleLabel);
+
+                        // 获取该中分类下的小分类
+                        if (middleSubCategories.length > 0) {
+                            const subContainer = document.createElement('div');
+                            subContainer.style.marginLeft = '20px';
+                            subContainer.style.borderLeft = '2px solid #f59e0b';
+                            subContainer.style.paddingLeft = '12px';
+                            subContainer.style.marginTop = '6px';
+
+                            middleSubCategories.forEach(subCat => {
+                                const subLabel = document.createElement('label');
+                                subLabel.style.display = 'flex';
+                                subLabel.style.alignItems = 'center';
+                                subLabel.style.marginBottom = '6px';
+                                subLabel.style.padding = '4px 8px';
+                                subLabel.style.backgroundColor = '#fffbeb';
+                                subLabel.style.borderRadius = '6px';
+                                subLabel.style.border = '1px solid #fed7aa';
+                                subLabel.style.fontSize = '13px';
+                                subLabel.style.color = '#d97706';
+                                subLabel.style.cursor = 'pointer';
+                                subLabel.style.transition = 'all 0.2s ease';
+
+                                const subCheckbox = document.createElement('input');
+                                subCheckbox.type = 'checkbox';
+                                subCheckbox.style.marginRight = '8px';
+                                subCheckbox.style.width = '14px';
+                                subCheckbox.style.height = '14px';
+                                subCheckbox.style.accentColor = '#f59e0b';
+                                subCheckbox.checked = theme.categoryIds.includes(subCat.id);
+                                
+                                // 小分类选择逻辑
+                                subCheckbox.onchange = (e) => {
+                                    if (e.target.checked) {
+                                        if (!theme.categoryIds.includes(subCat.id)) {
+                                            theme.categoryIds.push(subCat.id);
+                                        }
+                                    } else {
+                                        theme.categoryIds = theme.categoryIds.filter(id => id !== subCat.id);
+                                    }
+                                    
+                                    // 检查是否需要更新父分类状态
+                                    updateParentCategoryStatus(theme, middleCat.id);
+                                    updateParentCategoryStatus(theme, mainCat.id);
+                                    renderThemeList(); // 重新渲染以更新状态
+                                };
+
+                                subLabel.appendChild(subCheckbox);
+                                subLabel.appendChild(document.createTextNode(subCat.name));
+                                subContainer.appendChild(subLabel);
+                            });
+
+                            middleDiv.appendChild(subContainer);
+                        }
+
+                        middleContainer.appendChild(middleDiv);
+                    });
+
+                    mainDiv.appendChild(middleContainer);
+                }
+
+                // 处理直接属于主分类的小分类（没有中分类的情况）
+                const directSubCategories = gameData.categories.filter(cat => 
+                    cat.type === 'sub' && cat.parentId === mainCat.id
+                );
+
+                if (directSubCategories.length > 0) {
+                    const directSubContainer = document.createElement('div');
+                    directSubContainer.style.marginLeft = '24px';
+                    directSubContainer.style.borderLeft = '2px solid #f59e0b';
+                    directSubContainer.style.paddingLeft = '12px';
+                    directSubContainer.style.marginTop = '8px';
+
+                    directSubCategories.forEach(subCat => {
+                        const subLabel = document.createElement('label');
+                        subLabel.style.display = 'flex';
+                        subLabel.style.alignItems = 'center';
+                        subLabel.style.marginBottom = '6px';
+                        subLabel.style.padding = '4px 8px';
+                        subLabel.style.backgroundColor = '#fffbeb';
+                        subLabel.style.borderRadius = '6px';
+                        subLabel.style.border = '1px solid #fed7aa';
+                        subLabel.style.fontSize = '13px';
+                        subLabel.style.color = '#d97706';
+                        subLabel.style.cursor = 'pointer';
+                        subLabel.style.transition = 'all 0.2s ease';
+
+                        const subCheckbox = document.createElement('input');
+                        subCheckbox.type = 'checkbox';
+                        subCheckbox.style.marginRight = '8px';
+                        subCheckbox.style.width = '14px';
+                        subCheckbox.style.height = '14px';
+                        subCheckbox.style.accentColor = '#f59e0b';
+                        subCheckbox.checked = theme.categoryIds.includes(subCat.id);
+                        
+                        subCheckbox.onchange = (e) => {
+                            if (e.target.checked) {
+                                if (!theme.categoryIds.includes(subCat.id)) {
+                                    theme.categoryIds.push(subCat.id);
+                                }
+                            } else {
+                                theme.categoryIds = theme.categoryIds.filter(id => id !== subCat.id);
+                            }
+                            
+                            // 检查是否需要更新父分类状态
+                            updateParentCategoryStatus(theme, mainCat.id);
+                            renderThemeList(); // 重新渲染以更新状态
+                        };
+
+                        subLabel.appendChild(subCheckbox);
+                        subLabel.appendChild(document.createTextNode(subCat.name));
+                        directSubContainer.appendChild(subLabel);
+                    });
+
+                    mainDiv.appendChild(directSubContainer);
+                }
+
+                container.appendChild(mainDiv);
+            });
+
+            // 处理孤立分类（没有父分类的中类和小类）
+            const orphanCategories = gameData.categories.filter(cat => 
+                (cat.type === 'middle' || cat.type === 'sub') && 
+                (!cat.parentId || !gameData.categories.find(parent => parent.id === cat.parentId))
+            );
+
+            if (orphanCategories.length > 0) {
+                const orphanDiv = document.createElement('div');
+                orphanDiv.style.marginTop = '15px';
+                orphanDiv.style.padding = '10px';
+                orphanDiv.style.backgroundColor = '#fef5e7';
+                orphanDiv.style.border = '1px solid #f6ad55';
+                orphanDiv.style.borderRadius = '8px';
+
+                const orphanTitle = document.createElement('div');
+                orphanTitle.textContent = '未分组的分类';
+                orphanTitle.style.fontWeight = 'bold';
+                orphanTitle.style.marginBottom = '8px';
+                orphanTitle.style.color = '#c05621';
+                orphanDiv.appendChild(orphanTitle);
+
+                orphanCategories.forEach(cat => {
+                    const label = document.createElement('label');
+                    label.style.display = 'flex';
+                    label.style.alignItems = 'center';
+                    label.style.marginBottom = '3px';
+                    label.style.cursor = 'pointer';
+
+                    const checkbox = document.createElement('input');
+                    checkbox.type = 'checkbox';
+                    checkbox.style.marginRight = '8px';
+                    checkbox.checked = theme.categoryIds.includes(cat.id);
+                    checkbox.onchange = (e) => {
+                        if (e.target.checked) {
+                            if (!theme.categoryIds.includes(cat.id)) {
+                                theme.categoryIds.push(cat.id);
+                            }
+                        } else {
+                            theme.categoryIds = theme.categoryIds.filter(id => id !== cat.id);
+                        }
+                    };
+
+                    label.appendChild(checkbox);
+                    label.appendChild(document.createTextNode(`${cat.name} (${cat.type === 'middle' ? '中类' : '小类'})`));
+                    orphanDiv.appendChild(label);
+                });
+
+                container.appendChild(orphanDiv);
+            }
+        }
+
+        // 更新父分类的选择状态
+        function updateParentCategoryStatus(theme, parentId) {
+            const parent = gameData.categories.find(cat => cat.id === parentId);
+            if (!parent) return;
+            
+            const childCategories = gameData.categories.filter(cat => cat.parentId === parentId);
+            if (childCategories.length === 0) return;
+            
+            // 检查所有子分类是否都被选中
+            const allChildrenSelected = childCategories.every(child => theme.categoryIds.includes(child.id));
+            const someChildrenSelected = childCategories.some(child => theme.categoryIds.includes(child.id));
+            
+            if (allChildrenSelected) {
+                // 如果所有子分类都被选中，自动选中父分类
+                if (!theme.categoryIds.includes(parentId)) {
+                    theme.categoryIds.push(parentId);
+                }
+            } else if (!someChildrenSelected) {
+                // 如果没有子分类被选中，取消选中父分类
+                theme.categoryIds = theme.categoryIds.filter(id => id !== parentId);
+            }
+        }
+
+        // 获取指定分类的所有下级分类
+        function getAllSubCategories(parentId) {
+            const result = [];
+            const directChildren = gameData.categories.filter(cat => cat.parentId === parentId);
+            
+            directChildren.forEach(child => {
+                result.push(child);
+                // 递归获取子分类的子分类
+                result.push(...getAllSubCategories(child.id));
+            });
+            
+            return result;
+        }
+
+        function addTheme() {
+            if (gameData.themes.length >= 10) {
+                alert('最多只能创建10个主题');
+                return;
+            }
+
+            const input = document.getElementById('newThemeInput');
+            const name = input.value.trim();
+            if (name) {
+                gameData.themes.push({
+                    id: generateId(),
+                    name: name,
+                    categoryIds: [],
+                    collapsed: false // 新增折叠状态属性
+                });
+                input.value = '';
+                renderThemeList();
+            }
+        }
+
+        function deleteTheme(id) {
+            gameData.themes = gameData.themes.filter(theme => theme.id !== id);
+            renderThemeList();
+        }
+
+        // 标签切换
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(tabName + 'Tab').classList.add('active');
+
+            if (tabName === 'categories') {
+                renderCategoryList();
+            } else if (tabName === 'themes') {
+                renderThemeList();
+            }
+        }
+
+        // 选择文件（自动关联到images文件夹）
+        function selectFiles() {
+            const imageInput = document.getElementById('imageInput');
+            imageInput.value = ''; // 清空之前的选择
+            
+            // 尝试设置默认路径为images文件夹
+            try {
+                // 注意：由于浏览器安全限制，无法直接设置文件选择器的默认路径
+                // 但我们可以在用户体验上做优化
+                imageInput.click();
+            } catch (error) {
+                imageInput.click();
+            }
+        }
+
+        // 从images文件夹加载图片（选择文件夹功能）
+        function loadImagesFromFolder() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.multiple = true;
+            input.accept = 'image/*';
+            input.webkitdirectory = true; // 允许选择文件夹
+            input.onchange = (e) => {
+                const files = Array.from(e.target.files);
+                // 过滤出图片文件
+                const imageFiles = files.filter(file => 
+                    /\.(jpg|jpeg|png|gif|svg)$/i.test(file.name)
+                );
+                
+                if (imageFiles.length > 0) {
+                    processFiles(imageFiles);
+                    console.log(`成功从文件夹加载了 ${imageFiles.length} 张图片！`);
+                } else {
+                    console.warn('在选择的文件夹中没有找到图片文件。请确保文件夹中包含图片文件（jpg、png、gif、svg格式）。');
+                }
+            };
+            input.click();
+        }
+
+        // 从本地文件加载数据（自动关联到saves文件夹）
+        function loadFromLocal() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.json';
+            
+            input.onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (e) => {
+                        try {
+                            const loadedData = JSON.parse(e.target.result);
+                            
+                            // 验证数据格式
+                            if (loadedData.images && loadedData.categories && loadedData.themes) {
+                                gameData = loadedData;
+                                
+                                // 刷新界面
+                                renderImageGrid();
+                                renderCategoryList();
+                                renderThemeList();
+                                
+                                console.log('数据加载成功！');
+                            } else {
+                                console.error('文件格式不正确，请选择有效的游戏数据文件。');
+                            }
+                        } catch (error) {
+                            console.error('加载文件失败:', error);
+                            console.error('文件解析失败，请检查文件格式。');
+                        }
+                    };
+                    reader.readAsText(file);
+                }
+            };
+            input.click();
+        }
+
+        // 保存到本地文件
+        function saveToLocal() {
+            if (gameData.images.length === 0) {
+                console.warn('请先上传图片！');
+                return;
+            }
+
+            if (gameData.categories.length === 0) {
+                console.warn('请先创建分类！');
+                return;
+            }
+
+            try {
+                // 创建游戏数据
+                const gameDataToSave = {
+                    images: gameData.images,
+                    categories: gameData.categories,
+                    themes: gameData.themes,
+                    savedAt: new Date().toISOString()
+                };
+
+                // 创建JSON文件并下载到saves文件夹
+                const dataString = JSON.stringify(gameDataToSave, null, 2);
+                const blob = new Blob([dataString], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'saves/game_data_' + new Date().getTime() + '.json';
+                a.click();
+                URL.revokeObjectURL(url);
+
+                // 同时保存到localStorage作为备份
+                localStorage.setItem('gameCreatorDraft', dataString);
+                
+                console.log('游戏数据保存成功！');
+            } catch (error) {
+                console.error('保存失败:', error);
+                console.error('保存失败，请重试。');
+            }
+        }
+        
+        // 压缩图片用于存储
+        function compressImageForStorage(dataUrl) {
+            try {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const img = new Image();
+                
+                // 同步处理图片压缩
+                img.src = dataUrl;
+                
+                let width = img.width || 400;
+                let height = img.height || 400;
+                const maxSize = 400; // 进一步减小尺寸
+                
+                if (width > height && width > maxSize) {
+                    height = (height * maxSize) / width;
+                    width = maxSize;
+                } else if (height > maxSize) {
+                    width = (width * maxSize) / height;
+                    height = maxSize;
+                }
+                
+                canvas.width = width;
+                canvas.height = height;
+                ctx.drawImage(img, 0, 0, width, height);
+                
+                return canvas.toDataURL('image/jpeg', 0.5); // 更低的质量
+            } catch (e) {
+                console.warn('图片压缩失败，使用原图:', e);
+                return dataUrl;
+            }
+        }
+
+        // 加载草稿
+        function loadDraft() {
+            const draft = localStorage.getItem('gameCreatorDraft');
+            if (draft) {
+                try {
+                    const draftData = JSON.parse(draft);
+                    // 检查草稿是否有有效数据
+                    if (draftData.images && draftData.images.length > 0) {
+                        gameData = draftData;
+                        console.log('已自动加载草稿数据');
+                    }
+                } catch (e) {
+                    console.error('加载草稿失败', e);
+                }
+            }
+        }
+
+        // 界面切换
+        function showWelcomeScreen() {
+            document.getElementById('welcomeScreen').style.display = 'block';
+            document.getElementById('creatorMode').style.display = 'none';
+            document.getElementById('gameMode').style.display = 'none';
+        }
+
+        function showCreatorMode() {
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('creatorMode').style.display = 'block';
+            document.getElementById('gameMode').style.display = 'none';
+            renderImageGrid();
+        }
+
+        function showGameMode() {
+            if (gameData.images.length === 0 && !window.GAME_DATA) {
+                alert('暂无游戏数据，请先在制作模式中创建游戏！');
+                return;
+            }
+
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('creatorMode').style.display = 'none';
+            document.getElementById('gameMode').style.display = 'block';
+            
+            initGameMode();
+        }
+
+        // 初始化游戏模式
+        function initGameMode() {
+            const themeSelect = document.getElementById('themeSelect');
+            themeSelect.innerHTML = '<option value="">请选择主题</option>';
+            
+            gameData.themes.forEach(theme => {
+                const option = document.createElement('option');
+                option.value = theme.id;
+                option.textContent = theme.name;
+                themeSelect.appendChild(option);
+            });
+
+            // 检查是否有保存的游戏进度
+            const savedProgress = localStorage.getItem('gameProgress');
+            if (savedProgress) {
+                document.getElementById('continueBtn').style.display = 'inline-block';
+            }
+
+            document.getElementById('gameStart').style.display = 'block';
+            document.getElementById('gamePlaying').style.display = 'none';
+            document.getElementById('gameResult').style.display = 'none';
+        }
+
+        // 选择游戏模式
+        function selectGameMode(mode) {
+            gameState.currentMode = mode;
+            document.querySelectorAll('.game-mode-btn').forEach(btn => {
+                btn.classList.remove('selected');
+            });
+            event.target.closest('.game-mode-btn').classList.add('selected');
+        }
+
+        // 开始游戏
+        function startGame() {
+            const themeId = document.getElementById('themeSelect').value;
+            if (!themeId) {
+                alert('请先选择一个主题！');
+                return;
+            }
+
+            if (!gameState.currentMode) {
+                alert('请选择游戏模式！');
+                return;
+            }
+
+            const theme = gameData.themes.find(t => t.id === themeId);
+            gameState.currentTheme = theme;
+
+            // 获取该主题下的所有图片
+            const themeImages = gameData.images.filter(img => 
+                theme.categoryIds.includes(img.categoryId) && img.categoryId
+            );
+
+            if (themeImages.length === 0) {
+                alert('该主题下暂无图片，请选择其他主题或在制作模式中添加图片！');
+                return;
+            }
+
+            // 根据游戏模式确定题目数量
+            let questionCount;
+            switch (gameState.currentMode) {
+                case 'quick':
+                    questionCount = Math.min(10, themeImages.length);
+                    break;
+                case 'standard':
+                    questionCount = Math.min(20, themeImages.length);
+                    break;
+                case 'timed':
+                    questionCount = Math.min(20, themeImages.length);
+                    gameState.timeRemaining = 300; // 5分钟
+                    break;
+                case 'marathon':
+                    questionCount = themeImages.length;
+                    break;
+            }
+
+            // 随机抽取题目
+            gameState.questions = shuffleArray(themeImages).slice(0, questionCount);
+            gameState.currentQuestionIndex = 0;
+            gameState.score = 0;
+            gameState.correctAnswers = 0;
+            gameState.wrongAnswers = [];
+            gameState.isPaused = false; // 重置暂停状态
+
+            // 重置暂停按钮文本
+            const pauseBtn = document.getElementById('pauseBtn');
+            if (pauseBtn) {
+                pauseBtn.textContent = '暂停';
+            }
+
+            document.getElementById('gameStart').style.display = 'none';
+            document.getElementById('gamePlaying').style.display = 'block';
+            document.getElementById('gameResult').style.display = 'none';
+
+            if (gameState.currentMode === 'timed') {
+                document.getElementById('timerStat').style.display = 'block';
+                startTimer();
+            } else {
+                document.getElementById('timerStat').style.display = 'none';
+            }
+
+            // 添加搜索框事件监听器
+            const searchInput = document.getElementById('categorySearch');
+            if (searchInput) {
+                searchInput.addEventListener('input', function() {
+                    const searchTerm = this.value.trim();
+                    renderCategoryButtons(searchTerm);
+                });
+                // 清空搜索框
+                searchInput.value = '';
+            }
+
+            renderCategoryButtons();
+            showQuestion();
+        }
+
+        // 继续游戏
+        function continueGame() {
+            const savedProgress = localStorage.getItem('gameProgress');
+            if (savedProgress) {
+                gameState = JSON.parse(savedProgress);
+                gameState.isPaused = false; // 重置暂停状态
+                
+                // 重置暂停按钮文本
+                const pauseBtn = document.getElementById('pauseBtn');
+                if (pauseBtn) {
+                    pauseBtn.textContent = '暂停';
+                }
+                
+                document.getElementById('gameStart').style.display = 'none';
+                document.getElementById('gamePlaying').style.display = 'block';
+                renderCategoryButtons();
+                showQuestion();
+                
+                // 如果是计时模式，重新开始计时器
+                if (gameState.currentMode === 'timed' && gameState.timeRemaining > 0) {
+                    document.getElementById('timerStat').style.display = 'block';
+                    startTimer();
+                }
+            }
+        }
+
+        // 数组随机排序
+        function shuffleArray(array) {
+            const newArray = [...array];
+            for (let i = newArray.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [newArray[i], newArray[j]] = [newArray[j], newArray[i]];
+            }
+            return newArray;
+        }
+
+        // 渲染分类按钮
+        function renderCategoryButtons(searchTerm = '') {
+            const container = document.getElementById('categoryButtons');
+            container.innerHTML = '';
+
+            // 只显示小类别（type === 'sub'），过滤掉大类别和中类别
+            let themeCategories = gameData.categories.filter(cat => 
+                gameState.currentTheme.categoryIds.includes(cat.id) && cat.type === 'sub'
+            );
+
+            // 如果有搜索词，进行筛选
+            if (searchTerm.trim()) {
+                themeCategories = themeCategories.filter(cat => 
+                    matchesSearch(cat.name, searchTerm.trim())
+                );
+            }
+
+            // 如果搜索后没有结果，显示提示
+            if (searchTerm.trim() && themeCategories.length === 0) {
+                const noResult = document.createElement('div');
+                noResult.className = 'no-search-result';
+                noResult.textContent = '没有找到匹配的类别';
+                container.appendChild(noResult);
+                return;
+            }
+
+            // 按大类和中类分组
+            const categoryGroups = new Map();
+            
+            themeCategories.forEach(subCategory => {
+                // 找到小类别对应的大类和中类
+                let mainCategory = null;
+                let middleCategory = null;
+                
+                if (subCategory.parentId) {
+                    // 如果有父分类，先找到父分类
+                    const parentCategory = gameData.categories.find(cat => cat.id === subCategory.parentId);
+                    if (parentCategory) {
+                        if (parentCategory.type === 'main') {
+                            mainCategory = parentCategory;
+                            // 直接属于大类的小类，没有中类
+                        } else if (parentCategory.type === 'middle') {
+                            middleCategory = parentCategory;
+                            // 如果父分类是中类，继续找大类
+                            mainCategory = gameData.categories.find(cat => cat.id === parentCategory.parentId);
+                        }
+                    }
+                }
+                
+                // 如果没找到大类，创建一个"其他"分组
+                if (!mainCategory) {
+                    mainCategory = { id: 'other', name: '其他分类' };
+                }
+                
+                // 创建分组键，包含大类和中类信息
+                const groupKey = middleCategory ? `${mainCategory.id}-${middleCategory.id}` : mainCategory.id;
+                
+                if (!categoryGroups.has(groupKey)) {
+                    categoryGroups.set(groupKey, {
+                        mainCategory: mainCategory,
+                        middleCategory: middleCategory,
+                        subCategories: []
+                    });
+                }
+                
+                categoryGroups.get(groupKey).subCategories.push(subCategory);
+            });
+
+            // 按分类模式中的顺序排序（而不是按字母顺序）
+            const sortedGroups = Array.from(categoryGroups.values()).sort((a, b) => {
+                // 首先按大类顺序排序
+                const mainIndexA = gameData.categories.findIndex(cat => cat.id === a.mainCategory.id);
+                const mainIndexB = gameData.categories.findIndex(cat => cat.id === b.mainCategory.id);
+                if (mainIndexA !== mainIndexB) {
+                    return mainIndexA - mainIndexB;
+                }
+                
+                // 如果大类相同，按中类顺序排序
+                if (a.middleCategory && b.middleCategory) {
+                    const middleIndexA = gameData.categories.findIndex(cat => cat.id === a.middleCategory.id);
+                    const middleIndexB = gameData.categories.findIndex(cat => cat.id === b.middleCategory.id);
+                    return middleIndexA - middleIndexB;
+                } else if (a.middleCategory && !b.middleCategory) {
+                    return 1; // 有中类的排在后面
+                } else if (!a.middleCategory && b.middleCategory) {
+                    return -1; // 没有中类的排在前面
+                }
+                
+                return 0;
+            });
+
+            // 渲染每个分组
+            sortedGroups.forEach(group => {
+                // 创建分组标题，显示完整层级结构
+                const groupHeader = document.createElement('div');
+                groupHeader.className = 'category-group-header';
+                
+                // 构建层级显示文本
+                let hierarchyText = group.mainCategory.name;
+                if (group.middleCategory) {
+                    hierarchyText += ` > ${group.middleCategory.name}`;
+                }
+                
+                groupHeader.textContent = hierarchyText;
+                container.appendChild(groupHeader);
+
+                // 创建分组容器
+                const groupContainer = document.createElement('div');
+                groupContainer.className = 'category-group';
+                
+                // 按分类模式中的顺序排序小类别（而不是按字母顺序）
+                group.subCategories.sort((a, b) => {
+                    const indexA = gameData.categories.findIndex(cat => cat.id === a.id);
+                    const indexB = gameData.categories.findIndex(cat => cat.id === b.id);
+                    return indexA - indexB;
+                });
+                
+                group.subCategories.forEach(category => {
+                    const btn = document.createElement('button');
+                    btn.className = 'category-btn';
+                    btn.textContent = category.name;
+                    btn.onclick = () => checkAnswer(category.id);
+                    
+                    // 如果有搜索词，高亮匹配的文本
+                    if (searchTerm.trim()) {
+                        const regex = new RegExp(`(${searchTerm})`, 'gi');
+                        btn.innerHTML = category.name.replace(regex, '<mark>$1</mark>');
+                    }
+                    
+                    groupContainer.appendChild(btn);
+                });
+                
+                container.appendChild(groupContainer);
+            });
+        }
+
+        // 显示问题
+        function showQuestion() {
+            if (gameState.currentQuestionIndex >= gameState.questions.length) {
+                endGame();
+                return;
+            }
+
+            const question = gameState.questions[gameState.currentQuestionIndex];
+            document.getElementById('currentImage').src = question.base64Src;
+            document.getElementById('scoreDisplay').textContent = gameState.score;
+            document.getElementById('progressDisplay').textContent = 
+                `${gameState.currentQuestionIndex + 1}/${gameState.questions.length}`;
+
+            // 重置按钮状态
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('correct', 'wrong');
+                btn.disabled = false;
+            });
+        }
+
+        // 检查答案
+        function checkAnswer(selectedCategoryId) {
+            const question = gameState.questions[gameState.currentQuestionIndex];
+            const buttons = document.querySelectorAll('.category-btn');
+
+            buttons.forEach(btn => btn.disabled = true);
+
+            if (selectedCategoryId === question.categoryId) {
+                // 正确
+                gameState.score += 10;
+                gameState.correctAnswers++;
+                event.target.classList.add('correct');
+                
+                setTimeout(() => {
+                    gameState.currentQuestionIndex++;
+                    showQuestion();
+                }, 800);
+            } else {
+                // 错误
+                event.target.classList.add('wrong');
+                
+                const correctCategory = gameData.categories.find(c => c.id === question.categoryId);
+                gameState.wrongAnswers.push({
+                    image: question,
+                    selectedCategory: gameData.categories.find(c => c.id === selectedCategoryId),
+                    correctCategory: correctCategory
+                });
+
+                // 高亮正确答案
+                buttons.forEach(btn => {
+                    if (btn.textContent === correctCategory.name) {
+                        btn.classList.add('correct');
+                    }
+                });
+
+                setTimeout(() => {
+                    gameState.currentQuestionIndex++;
+                    showQuestion();
+                }, 1500);
+            }
+
+            // 保存进度
+            localStorage.setItem('gameProgress', JSON.stringify(gameState));
+        }
+
+        // 计时器
+        function startTimer() {
+            gameState.timer = setInterval(() => {
+                if (gameState.isPaused) {
+                    return; // 如果游戏暂停，不执行计时
+                }
+                
+                gameState.timeRemaining--;
+                const minutes = Math.floor(gameState.timeRemaining / 60);
+                const seconds = gameState.timeRemaining % 60;
+                document.getElementById('timerDisplay').textContent = 
+                    `${minutes}:${seconds.toString().padStart(2, '0')}`;
+
+                if (gameState.timeRemaining <= 0) {
+                    clearInterval(gameState.timer);
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        // 切换暂停/继续
+        function togglePause() {
+            const pauseBtn = document.getElementById('pauseBtn');
+            
+            if (gameState.isPaused) {
+                // 继续游戏
+                gameState.isPaused = false;
+                pauseBtn.textContent = '暂停';
+                startTimer(); // 重新开始计时器
+            } else {
+                // 暂停游戏
+                gameState.isPaused = true;
+                pauseBtn.textContent = '继续';
+                if (gameState.timer) {
+                    clearInterval(gameState.timer);
+                }
+                localStorage.setItem('gameProgress', JSON.stringify(gameState));
+            }
+        }
+
+        // 返回首页
+        function backToMain() {
+            // 停止计时器
+            if (gameState.timer) {
+                clearInterval(gameState.timer);
+                gameState.timer = null;
+            }
+            
+            // 重置游戏状态
+            gameState.isPaused = false;
+            
+            // 隐藏所有界面
+            document.getElementById('gamePlaying').style.display = 'none';
+            document.getElementById('gameStart').style.display = 'none';
+            document.getElementById('gameMode').style.display = 'none';
+            document.getElementById('creatorMode').style.display = 'none';
+            
+            // 显示首页（制作模式和游戏模式选择界面）
+            document.getElementById('welcomeScreen').style.display = 'block';
+        }
+
+        // 暂停游戏（保留原函数以防其他地方调用）
+        function pauseGame() {
+            if (gameState.timer) {
+                clearInterval(gameState.timer);
+            }
+            localStorage.setItem('gameProgress', JSON.stringify(gameState));
+            backToGameStart();
+        }
+
+        // 结束游戏
+        function endGame() {
+            if (gameState.timer) {
+                clearInterval(gameState.timer);
+            }
+
+            document.getElementById('gamePlaying').style.display = 'none';
+            document.getElementById('gameResult').style.display = 'block';
+
+            document.getElementById('finalScore').textContent = gameState.score + ' 分';
+            document.getElementById('totalQuestions').textContent = gameState.questions.length;
+            document.getElementById('correctCount').textContent = gameState.correctAnswers;
+            document.getElementById('wrongCount').textContent = gameState.wrongAnswers.length;
+
+            // 显示错题回顾
+            const errorReview = document.getElementById('errorReview');
+            if (gameState.wrongAnswers.length > 0) {
+                errorReview.innerHTML = '<h3>错题回顾</h3>';
+                gameState.wrongAnswers.forEach(error => {
+                    const div = document.createElement('div');
+                    div.className = 'error-item';
+                    div.innerHTML = `
+                        <img src="${error.image.base64Src}" alt="错题">
+                        <div class="error-info">
+                            <p><strong>你的答案：</strong>${error.selectedCategory ? error.selectedCategory.name : '未选择'}</p>
+                            <p><strong>正确答案：</strong>${error.correctCategory.name}</p>
+                        </div>
+                    `;
+                    errorReview.appendChild(div);
+                });
+            } else {
+                errorReview.innerHTML = '<h3>🎉 太棒了！全部答对！</h3>';
+            }
+
+            // 清除保存的进度
+            localStorage.removeItem('gameProgress');
+        }
+
+        // 返回游戏开始界面
+        function backToGameStart() {
+            document.getElementById('gameStart').style.display = 'block';
+            document.getElementById('gamePlaying').style.display = 'none';
+            document.getElementById('gameResult').style.display = 'none';
+            initGameMode();
+        }
+
+        // 下载成绩卡
+        function downloadScoreCard() {
+            const resultDiv = document.getElementById('gameResult');
+            
+            // 创建canvas
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 800;
+            canvas.height = 600;
+
+            // 背景
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#667eea');
+            gradient.addColorStop(1, '#764ba2');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // 白色卡片
+            ctx.fillStyle = 'white';
+            ctx.roundRect = function(x, y, w, h, r) {
+                this.beginPath();
+                this.moveTo(x + r, y);
+                this.lineTo(x + w - r, y);
+                this.quadraticCurveTo(x + w, y, x + w, y + r);
+                this.lineTo(x + w, y + h - r);
+                this.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+                this.lineTo(x + r, y + h);
+                this.quadraticCurveTo(x, y + h, x, y + h - r);
+                this.lineTo(x, y + r);
+                this.quadraticCurveTo(x, y, x + r, y);
+                this.closePath();
+            };
+            ctx.roundRect(50, 50, 700, 500, 20);
+            ctx.fill();
+
+            // 标题
+            ctx.fillStyle = '#333';
+            ctx.font = 'bold 48px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('🎉 游戏成绩单', 400, 120);
+
+            // 得分
+            ctx.fillStyle = '#667eea';
+            ctx.font = 'bold 72px Arial';
+            ctx.fillText(gameState.score + ' 分', 400, 230);
+
+            // 统计信息
+            ctx.fillStyle = '#333';
+            ctx.font = '32px Arial';
+            ctx.fillText('总题数: ' + gameState.questions.length, 200, 330);
+            ctx.fillText('正确: ' + gameState.correctAnswers, 200, 380);
+            ctx.fillText('错误: ' + gameState.wrongAnswers.length, 200, 430);
+
+            // 下载
+            canvas.toBlob(blob => {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '成绩卡_' + new Date().getTime() + '.png';
+                a.click();
+                URL.revokeObjectURL(url);
+            });
+        }
+
+        // 学习模式相关功能
+        let isLearningMode = false;
+        let currentFilterCategory = 'all';
+
+        function toggleLearningMode() {
+            isLearningMode = !isLearningMode;
+            const btn = document.getElementById('learningModeBtn');
+            const select = document.getElementById('learningCategorySelect');
+            
+            if (isLearningMode) {
+                btn.style.background = '#e3f2fd';
+                btn.style.borderColor = '#2196f3';
+                btn.style.color = '#1976d2';
+                select.style.display = 'block';
+                updateLearningCategoryOptions();
+            } else {
+                btn.style.background = '#f8f9fa';
+                btn.style.borderColor = '#dee2e6';
+                btn.style.color = '#495057';
+                select.style.display = 'none';
+                currentFilterCategory = 'all';
+            }
+            
+            renderImageGrid();
+        }
+
+        function updateLearningCategoryOptions() {
+            const select = document.getElementById('learningCategorySelect');
+            select.innerHTML = '<option value="all">所有</option>';
+            
+            // 添加未分类选项
+            const uncategorizedOption = document.createElement('option');
+            uncategorizedOption.value = 'uncategorized';
+            uncategorizedOption.textContent = '未分类';
+            select.appendChild(uncategorizedOption);
+            
+            // 获取所有已分类的图片的类别ID
+            const usedCategoryIds = new Set();
+            gameData.images.forEach(image => {
+                if (image.categoryId) {
+                    usedCategoryIds.add(image.categoryId);
+                }
+            });
+            
+            // 只显示已经被使用的小分类
+            const subCategories = gameData.categories.filter(cat => 
+                cat.type === 'sub' && usedCategoryIds.has(cat.id)
+            );
+            
+            subCategories.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat.id;
+                option.textContent = cat.name;
+                select.appendChild(option);
+            });
+        }
+
+        function filterImagesByCategory() {
+            const select = document.getElementById('learningCategorySelect');
+            currentFilterCategory = select.value;
+            renderImageGrid();
+        }
+
+        // 页面加载完成后初始化
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+
+</body></html>
